@@ -157,13 +157,26 @@ Payout models are defined in §5.
 - **Drop prediction markets:** skip lines where `over_under.prediction_market` is true. They were 335 of 485 NBA props
   in one California snapshot.
 - **`payout_multiplier` is a modifier** on the base table: 1.0 is an even pick.
-- **Payout** [official table]: Standard 2–8 = 3.5 / 6.5 / 12 / 20 / 35 / 65 / 120. Flex by misses: 3 = 3.25 / 1.09;
-  4 = 6 / 1.4 (one source says 7.2 / 1.8 since August 2026: unseen, check it); 5 = 10 / 2.5; 6 = 25 / 2.6 / 0.25;
+- **Payout** [confirmed, every size and tier]: Standard 2–8 = 3.5 / 6.5 / 12 / 20 / 35 / 65 / 120. Flex by misses: 3 = 3.25 / 1.09;
+  4 = **7.2** / 1.4 (seen in the app; the published 6 is out of date); 5 = 10 / 2.5; 6 = 25 / 2.6 / 0.25;
   7 = 40 / 2.75 / 0.5; 8 = 80 / 3 / 1. Each is multiplied by the modifiers of the picks that **hit**.
 - **Seen in the user's app** on 2026-12-23. The app cuts digits off rather than rounding, and "up to" assumes the pick
   with the lowest modifier misses.
   - Three picks with modifiers 0.91, 1.0, 1.0: Standard 5.91; Flex 2.95 / 1.09.
-  - A ladder from two to eight picks, all unders:
+  - **NHL ladder, two to eight picks: all 22 figures match to the last digit** using the feed's modifiers. In order: 1.0,
+    0.88, 1.08, 1.07, 1.09, 1.13, 1.06, 0.86.
+
+    | Picks | Standard | Flex by misses |
+    |---|---|---|
+    | 2 | 3.08 | not offered |
+    | 3 | 6.17 | 3.08 / 1.17 |
+    | 4 | 12.2 | 7.32 / 1.61 |
+    | 5 | 22.16 | 11.08 / 3.14 |
+    | 6 | 43.83 | 31.31 / 3.70 / 0.35 |
+    | 7 | 86.3 | 53.1 / 4.14 / 0.75 |
+    | 8 | 137.01 | 91.34 / 3.98 / 1.50 |
+
+  - NBA ladder, two to eight picks, all unders:
 
   | Picks | Added | Modifier | Standard | Flex by misses |
   |---|---|---|---|---|
@@ -175,14 +188,16 @@ Payout models are defined in §5.
   | 7 | not visible, probably Jokic, **in Reaves' game** | 1.04 | 79.97 | 43.81 / 3.01 / 0.54 |
   | 8 | Brown | about 1.04 | 153.55 | 91.14 / 3.41 / 1.13 |
 
-  - **Confirmed**, picks from different games: Standard 2 to 5, Flex 3 and 5.
-  - **Picks from one game change the payout** [official: help.underdogfantasy.com 11010091]. From six picks on, the ladder
-    fits the table only with such an adjustment: about 0.88 on Flex for White with Miller, about 0.988 on Standard for the
-    seventh pick. These are fitted, not published. Our slips hold one leg per game, so they don't need it.
-  - **Still needed** [probe]: Flex 4, and sizes 6 to 8 with every pick from a different game.
-- **The multiplier on the app's pick buttons isn't the feed's modifier** [probe]: Antetokounmpo's under shows 1.71x and has
-  modifier 1.0. None of the feed's price fields matched it either. Compare payouts, not buttons.
-- **Lines** [probe]: all eight on the ladder's screens match the feed. Five hadn't changed since, and their modifiers fit.
+  - **Picks from one game can change the payout** [official: help.underdogfantasy.com 11010091], but don't always: the
+    NHL ladder has four same-game pairs and no adjustment. The NBA ladder fits from six picks on only with one: about 0.88
+    on Flex for White with Miller, about 0.988 on Standard for the seventh pick. These are fitted, not published. Our slips
+    hold one leg per game, so they don't need it.
+  - **Still needed** [probe]: one NBA slip of six picks from different games, to show the NBA gap is only that.
+- **The multiplier on the app's pick buttons** is `options[].odds.fantasy.decimal` on NHL (15 of 15) [probe]. On NBA it
+  wasn't: Antetokounmpo's under showed 1.71x where the feed had 1.87, though the payouts used the feed's modifiers. Price
+  from `payout_multiplier`; don't show the button figure until this is explained.
+- **Lines** [probe]: all sixteen on the two ladders' screens match the feed, and all eight NHL modifiers.
+  On NBA, five hadn't changed since, and their modifiers fit.
 - **Champions is a pool:** you're paid your share of the winning points, and the help pages describe one point as worth
   about a dollar ("generally" $1). So payout ≈ stake × base × modifiers × **payout factor**. Default 0.95: a guess, editable, always
   labelled *estimated*. Only settled entries can measure it: what a winning entry paid over what it showed.
@@ -191,7 +206,7 @@ Payout models are defined in §5.
   receiving_yds, receiving_rec, rush_rec_yds`; NBA `points, rebounds, assists, three_points_made, pts_rebs_asts,
   pts_rebs, pts_asts, rebs_asts, steals, blocks, blks_stls`; MLB `hits, total_bases, home_runs, rbis, runs,
   stolen_bases, walks, batter_strikeouts, hits_runs_rbis, strikeouts, pitch_outs, hits_allowed, walks_allowed`; NHL
-  [probe]. Skip `period_…` stats.
+  `shots, goals, points, assists, power_play_points, blocked_shots, plus_minus` [probed]. Skip `period_…` stats.
 
 ### Sources
 Code read (never run): Rodantmat/Alphadog, tjjerome/Sportstradamus, rikko1012/grader, alexdistefano306/the-edge,
@@ -424,11 +439,11 @@ Sleeper slip that wasn't used to fit the rule matches the app within 1%.
 
 ### Sprint 15: Underdog
 **Goal:** the first estimated platform, honestly labelled.
-**First tests:** modifiers 0.91, 1.0 and 1.0 pay 5.91 on Standard and 2.95 / 1.09 on Flex (the user's slip);
+**First tests:** the user's NHL ladder (§3), all 22 figures; modifiers 0.91, 1.0 and 1.0 pay 5.91 / 2.95 / 1.09;
 prediction-market lines are dropped; a one-miss Flex pays only the hits' modifiers; the payout factor scales EV and is
 read from config; best Flex slips are within 0.01 of stake of brute force on 9 games; the overview says "estimated" in
 text, not by colour alone.
-**Done when:** ten props match the user's app for line and modifier (three did on 2026-12-23), or the mismatch is
+**Done when:** ten props match the user's app for line and modifier (eight NHL and three NBA did on 2026-12-23), or the mismatch is
 written in Notes and shown to the user.
 
 ### Sprint 16: a promo per platform
