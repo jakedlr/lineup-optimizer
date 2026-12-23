@@ -335,7 +335,7 @@ saved board with a warning) apply per platform.
 `status` is `ok`, `failed` (with `reason`) or `nothing_priced`. Each entry has the fields today's report has,
 so `ReportView` takes one unchanged.
 
-**API:** `GET /api/platforms`, `GET /api/boards`, `POST /api/boards/{platform}/fetch`, `PUT /api/boards/{platform}`,
+**API:** the platforms come with `GET /api/options` (one request to open the page, so no `GET /api/platforms`); `GET /api/boards`, `POST /api/boards/{platform}/fetch`, `PUT /api/boards/{platform}`,
 `GET /api/boards/{platform}/lines`. `RunSettings` gains `platforms` (saved) and `promos: {platform: promo}` (per run).
 The page is the only client, so replace the old board routes rather than keep both.
 

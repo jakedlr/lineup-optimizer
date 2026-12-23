@@ -1,8 +1,13 @@
-# PrizePicks EV Optimizer
+# Lineup EV Optimizer
 
-Finds the PrizePicks picks with the best expected value (EV) by comparing them against what the
-big sportsbooks think will happen, then builds the best lineups from them. Press **Run** and read
-the best slips: it fetches the PrizePicks board and the odds itself. A command-line version does the same.
+Finds the picks with the best expected value (EV) on pick'em platforms by comparing them against what the
+big sportsbooks think will happen, then builds the best lineups from them. Press **Run** and see which platform
+has the best slip: it fetches the boards and the odds itself. A command-line version does the same.
+
+| Platform | Leagues | Board | How it pays |
+|---|---|---|---|
+| **PrizePicks** | NFL, NBA, NHL, MLB | fetched, or uploaded if that fails | a fixed table by lineup size and hits |
+| **Sleeper** | NBA, NHL | fetched | each pick has its own multiplier (e.g. 1.78x), and the lineup pays their product, adjusted for size |
 
 > **Disclaimer.** This project is for educational and informational purposes only. Nothing it
 > outputs is financial, betting or any other kind of advice, and its probabilities are estimates
@@ -23,33 +28,39 @@ cd lineup-optimizer
 docker compose up -d --build
 ```
 
-Open <http://localhost:8000>. Stop it with `docker compose down`. Your saved board survives restarts;
-it lives in a Docker volume. To use another port: `PPOPT_PORT=8080 docker compose up -d`.
+Open <http://localhost:8000>. Stop it with `docker compose down`. Your saved boards survive restarts;
+they live in a Docker volume. To use another port: `PPOPT_PORT=8080 docker compose up -d`.
 
 The app runs on your own machine on purpose: the sportsbooks only answer requests from a US
 connection, so it can't be hosted for you.
 
 ## Using the app
 
-The page reads top to bottom: the board, the setup (**Run settings**, **Promos**, **Phone alerts**), then Run, then
-the report. On a phone, Run and the *Auto runs* switch also stay in a bar at the foot of the screen.
+The page reads top to bottom: the setup (**Run settings**, **Phone alerts**), then Run, then the **Overview** of the
+platforms, then the one that's open. On a phone, Run and the *Auto runs* switch also stay in a bar at the foot of the
+screen.
 
-1. **The board fetches itself.** Opening the page fetches the PrizePicks board if there's none yet or
-   it's over 30 minutes old, and every run fetches a fresh one first (or reuses one fetched in the last minute). The page shows where the board
-   came from and when. If the fetch fails, the run uses the last saved board and says so, and
-   *Board fetch failing? Upload one instead* lets you drop in one saved from your browser (below).
-2. **Pick your settings** in **Run settings**: leagues and stake, and under *Advanced* hours ahead, the devig
+1. **Pick your settings** in **Run settings**: platforms, leagues and stake, and under *Advanced* hours ahead, the devig
    method (worst case of the four by default), which slip the edge is measured against, and how many legs to
    list. *Fresh odds*, beside Run, skips the 1-minute odds cache for one run.
-3. **Choose a promo** in **Promos**, if you have one: a bonus (free) entry, a payout boost, or promo legs picked
+2. **Choose a promo** in PrizePicks' **Promos**, if you have one: a bonus (free) entry, a payout boost, or promo legs picked
    from the board (search a player, choose the stat, set Over/Under and the discounted line). Promo
    lines already in the feed, such as tacos, are included unless you untick them.
-4. **Run.** A progress bar under Run shows the board fetch and the requests to the sportsbooks as they go (usually under a minute,
-   instant when the odds are cached). Then the report: **Best Slips**, **Top Legs** and anything
-   **Unpriced**, with any warnings above them.
+3. **Run.** A progress bar under Run shows the boards being fetched and the requests to the sportsbooks as they go
+   (usually under a minute, instant when the odds are cached). The odds are asked for once, however many platforms.
+4. **Read the overview.** Each platform has a row with its best slip and that slip's EV, best first. One that
+   couldn't be read, or had nothing to price, comes last and says why; the others still show their results.
+5. **Open a platform** by its row: its promos, its board, **Best Slips**, **Top Legs** and anything **Unpriced**. The
+   best one is open after a run unless you chose another. On a phone it takes the overview's place, with
+   *All platforms* to go back. The open platform is in the address (`#sleeper`), so reload and the back button work.
+
+**Boards fetch themselves.** Every run fetches each platform's board first (or reuses one fetched in the last
+minute), and opening the page fetches PrizePicks' if there's none yet or it's over 30 minutes old, for picking promo
+legs. If a fetch fails, a run you start uses that platform's last saved board and says so; an auto run leaves the platform out. For PrizePicks, *Board fetch
+failing? Upload one instead* lets you drop in one saved from your browser (below).
 
 The slip type and size filters and the number of legs change the view without running again.
-*Download JSON* saves the whole report. Run settings (leagues, stake, hours, devig, reference slip) are
+*Download JSON* saves the whole report. Run settings (platforms, leagues, stake, hours, devig, reference slip) are
 saved in the app, so every browser and every auto run uses the same ones; the number of legs, the slip
 filters, notifications and the theme are remembered per browser. Promos and *Fresh odds* are never
 saved, since they apply to one entry. The theme follows your system, or pick Light or Dark at the foot of the page.
@@ -57,14 +68,14 @@ saved, since they apply to one entry. The theme follows your system, or pick Lig
 **Auto runs.** Switch on *Auto runs* next to Run and the app runs by itself at :00, :15, :30 and :45,
 with or without the page open, using the saved run settings (feed promos included, no other
 promos). It stays on across restarts while the container is up. A quarter hour that finds a run
-already going is skipped. If the board can't be fetched, auto runs switch themselves off and the page
+already going is skipped. If no platform's board can be fetched, auto runs switch themselves off and the page
 says why. The page always opens on the latest run's report, labelled *Auto run · 14:15* or
 *Run · 14:08*, and an open page follows an auto run as it happens.
 
 **Phone alerts.** Install the [ntfy](https://ntfy.sh) app, open **Phone alerts**, press *Random* for a
 hard-to-guess topic (anyone who knows a public topic's name can read and post to it), and subscribe to
 it in the app (*Send test* checks it arrives). Every auto run then pushes its six best legs (one per
-game) to your phone. It's loud only when it matters: **High** (priority 4, default 3+ games with a leg at
+game) to your phone: PrizePicks' legs when it has any, otherwise the next platform's. It's loud only when it matters: **High** (priority 4, default 3+ games with a leg at
 +1.0% edge or better) or **Medium** (priority 3, +0.5%), each adjustable and switchable; otherwise,
 or when a tier has no new leg since its last alert, it arrives silently at priority 1. A board
 fetch that fails, switching auto runs off, alerts at priority 4. *Check* says whether a topic looks
@@ -73,23 +84,23 @@ topic and sets the time zone of alert titles (the browser's, at first).
 
 ## How it works
 
-PrizePicks doesn't show odds. It just offers lines, like *Caleb Williams over/under 246.5 pass
+Pick'em platforms don't show odds. They just offer lines, like *Caleb Williams over/under 246.5 pass
 yards*. Sportsbooks such as FanDuel and DraftKings price those same lines (e.g. Over −111 /
 Under −113), and those prices reveal how likely each outcome is. This tool uses that:
 
-1. **Get the PrizePicks board.** It reads every upcoming standard line in the leagues you choose.
+1. **Get each platform's board.** It reads every upcoming standard line in the leagues you choose.
 2. **Get the sportsbook prices.** It fetches matching player props from FanDuel and DraftKings.
 3. **Remove the bookmaker's cut ("vig").** Sportsbook prices on both sides always add up to more
    than 100%. That extra is their margin. Removing it leaves a fair probability for each side.
    Only lines priced on **both** sides are used, because a one-sided price hides how much margin
    is baked in.
-4. **Score each pick.** Every PrizePicks line gets a win probability (averaged across books) and
+4. **Score each pick.** Every line gets a win probability (averaged across books) and
    an *edge*: how far that probability is above what you need to break even.
-5. **Build lineups.** Using PrizePicks' payout table, it finds the highest-EV Power and Flex
-   lineup for every size, using **at most one pick per game** so that picks don't influence
+5. **Build lineups.** Using the platform's own payouts, it finds the highest-EV lineup of each type
+   (Power and Flex; Sleeper calls Power *Max*) for every size, using **at most one pick per game** so that picks don't influence
    each other.
 
-Promos are supported too: free/bonus entries, payout boosts, and discounted "promo" lines
+On PrizePicks, promos are supported too: free/bonus entries, payout boosts, and discounted "promo" lines
 such as tacos.
 
 ## Getting the PrizePicks board
@@ -121,13 +132,16 @@ board is more than 30 minutes old.
 - **Edge**: Prob minus the per-pick break-even of the reference lineup (shown at the top).
   Positive means the pick beats break-even for that lineup. For `--bonus`, break-even is still
   calculated as a regular cash entry, since a free entry never loses money.
+- **Pays** (Sleeper): what the pick multiplies the payout by. A likely pick at a low multiplier can be worth less than
+  an unlikely one at a high multiplier, so picks are ranked by probability × multiplier, and each has its own
+  break-even.
 - **Matchup**: the two teams in the pick's game, listed alphabetically (e.g. `CHI vs NE`), so it
   doesn't show which team is home. Best slips show it too, alongside the sport.
 - **Books**: each book's probability. *books differ* flags a gap of 3 percentage points or more.
 - **Notes**: *same game* marks a pick from a game already listed higher up. It's shown, but
   never put in the same lineup. *taco (modelled)* marks an estimated promo line (see below).
 - **Best slips**: the top lineup for each type and size, sorted by EV.
-- **Unpriced lines**: PrizePicks lines skipped and why. *Show lines* in the app, or `-v` on the CLI,
+- **Unpriced lines**: the platform's lines skipped and why. *Show lines* in the app, or `-v` on the CLI,
   lists them.
 - **Warnings** include a book that has games in the window but no player props posted yet. Books
   often post the next day's props in the morning, so a league priced by one book only is usually
@@ -165,7 +179,7 @@ python3 -m venv .venv
 ./getOdds
 ```
 
-It fetches the PrizePicks board itself, from PrizePicks' partner feed. If that fails, it says why
+It prices PrizePicks unless you choose platforms with `--platform`, and fetches the boards itself. If PrizePicks' fails, it says why
 and how to save the board from your browser instead; then pass it with
 `./getOdds --pp-file samples/projections.json`.
 
@@ -175,7 +189,9 @@ and how to save the board from your browser instead; then pass it with
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--pp-file PATH` | – | Use a board saved from your browser instead of fetching one (the fallback) |
+| `--platform ID` | `prizepicks` | Platform to price: `prizepicks` or `sleeper`. Repeat it to compare them |
+| `--board PLATFORM=PATH` | – | Read a platform's board from a saved file instead of fetching it. Repeatable |
+| `--pp-file PATH` | – | The same as `--board prizepicks=PATH`: use a board saved from your browser instead of fetching one (the fallback) |
 | `--sports LIST` | `NFL,NBA,NHL,MLB` | Comma-separated leagues |
 | `--hours N` | `24` | Only games starting within the next N hours |
 | `--no-cache` | off | Ignore cached odds (cached for 1 minute in `.cache/`) and fetch fresh |
@@ -186,7 +202,7 @@ and how to save the board from your browser instead; then pass it with
 |---|---|---|
 | `--stake N` | `10` | Entry amount in dollars. EV is shown in dollars and as a % of this |
 | `--devig METHOD` | `worst` | How the vig is removed: `worst` prices each leg under all four methods and keeps its lowest win probability; or one of `multiplicative`, `additive`, `power`, `shin` |
-| `--payouts PATH` | `payouts.json` | Use a different payout table |
+| `--payouts PATH` | `payouts.json` | Use a different PrizePicks payout table |
 
 **Promotions.** Only one kind can be used per run, and combining them is an error.
 
@@ -201,18 +217,21 @@ and how to save the board from your browser instead; then pass it with
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--type power\|flex` | both | Only show this lineup type |
-| `--size 2-6` | all | Only show this lineup size |
+| `--type power\|flex` | both | Only show this lineup type (`power` is Max on Sleeper) |
+| `--size 2-8` | all | Only show this lineup size |
 | `--ref-slip TYPEN` | lowest break-even | Lineup whose break-even sets each pick's *edge*, e.g. `flex6`, `power2` |
 | `--top N` | `25` | Number of picks to list |
 | `--json` | off | Machine-readable output |
-| `-v` | off | List every PrizePicks line that couldn't be priced, and why |
+| `-v` | off | List every line that couldn't be priced, and why |
 
 #### Examples
 
 ```bash
 # Tonight's NBA only, as 5-pick Flex
 ./getOdds --pp-file samples/projections.json --sports NBA --hours 8 --type flex --size 5
+
+# PrizePicks and Sleeper compared, tonight's NBA
+./getOdds --platform prizepicks --platform sleeper --sports NBA
 
 # A $20 boosted lineup
 ./getOdds --pp-file samples/projections.json --stake 20 --boost 1.4
@@ -236,6 +255,7 @@ and how to save the board from your browser instead; then pass it with
 | **Python 3.11+** | Readable, ubiquitous, and the standard library covers all of the maths (no NumPy/SciPy needed). |
 | **[Scrapling](https://github.com/D4Vinci/Scrapling)** | Fetches the sportsbooks' internal JSON feeds with browser-like TLS fingerprints, which plain `requests` gets blocked on. |
 | **Sportsbooks' internal JSON feeds** (FanDuel, DraftKings) | Free and detailed, and far more stable than scraping web pages. FanDuel's prop prices are widely seen as sharp. Using two books adds a cross-check. A paid odds API was considered and set aside on cost. |
+| **Sleeper's public feed** | Its lines, pick multipliers and game times, read without an account ([ADR 0005](docs/adr/0005-no-platform-accounts.md)). |
 | **PrizePicks partner feed** | The same projections JSON the PrizePicks website uses (line types, allowed sides, promo lines), served from PrizePicks' partner endpoint, which isn't behind the website feed's bot protection ([ADR 0002](docs/adr/0002-board-from-partner-feed.md)). |
 | **argparse** | Standard-library CLI parsing, with built-in support for mutually exclusive options (used for promotions). |
 | **pytest** | Simple tests. All maths was written test-first, and the scrapers are tested against saved real responses in `tests/fixtures/`, so the suite runs offline. |
@@ -250,13 +270,18 @@ These are deliberate choices, not oversights:
   doesn't model, so lineups never contain two.
 - **Two-sided prices only.** A one-sided price (e.g. "250+ yards") hides how much vig it carries,
   so it's never used.
-- **Exact line matches only.** If PrizePicks says 246.5 and the book says 243.5, the line is
+- **Exact line matches only.** If the platform says 246.5 and the book says 243.5, the line is
   skipped rather than guessed. The only exception is promo lines (below).
 - **Half-point lines only.** Whole-number lines can push, which shrinks the lineup at a lower
   payout. That's complex enough to leave out, so they're skipped.
 - **Standard lines only.** Goblins, demons and multi-player combos are excluded.
-- **One side per line.** Each line is listed on its more likely side, or on the only side
-  PrizePicks allows for over-only lines.
+- **One side per line: the one worth more.** Where every pick pays alike (PrizePicks) that's the more likely side.
+  Where each side has its own multiplier (Sleeper) it's the side with the higher probability × multiplier. Lines
+  offered on one side only are listed on that side.
+- **Payouts are read off each app, with a date.** `platforms.json` records when they were last compared. Check a
+  payout in the app before trusting an EV that looks too good.
+- **Sleeper covers NBA and NHL only.** Its public NFL lines didn't match its app, and MLB hasn't been checked, so
+  both are left out and the page says so.
 - **Books are averaged.** A pick's probability is the average across the books that price that
   exact line. Disagreement is shown, but a pick is never dropped for it.
 - **Bonus entries are Power-only.** PrizePicks pays Flex lineups on bonus entries with a
@@ -284,18 +309,20 @@ there are ignored by git.
 
 | File | What it holds | When to edit |
 |---|---|---|
-| `platforms.json` | The platforms the engine knows, and the payout model and table each uses | Rarely; PrizePicks is the only one so far |
-| `payouts.json` | Power/Flex multipliers by lineup size and number of hits | When PrizePicks changes payouts. Check against the app periodically |
-| `stats.json` | PrizePicks stat names → internal stats, and each stat's promo model | To support a new stat, or tune a promo spread (`cv`) |
+| `platforms.json` | The platforms the engine knows, and the payout model and table each uses | When a platform renames its slips, or after rechecking its payouts |
+| `sleeper_payouts.json` | What Sleeper pays by size over its pick multipliers, and its payout caps | When Sleeper changes payouts |
+| `payouts.json` | PrizePicks' Power/Flex multipliers by lineup size and number of hits | When PrizePicks changes payouts. Check against the app periodically |
+| `stats.json` | Each platform's stat names → internal stats, and each stat's promo model | To support a new stat, or tune a promo spread (`cv`) |
 | `books.json` | Each book's market names → internal stats, and the regional host (`state`) | When a book renames a market or you add a stat |
 | `teams.json` | Team abbreviations, names and nicknames | When a team relocates or renames |
-| `aliases.json` | Player names that differ between PrizePicks and the books | When `-v` shows a player as *no book market* who clearly exists |
+| `aliases.json` | Player names that differ between the platforms and the books | When `-v` shows a player as *no book market* who clearly exists |
 
 ## Limitations
 
-- The sportsbooks' and PrizePicks' internal feeds are undocumented and can change without
-  notice. When one changes, usually only that book's file in `src/ppopt/sources/` needs updating.
+- The sportsbooks' and platforms' feeds are undocumented and can change without
+  notice. When one changes, usually only that source's file in `src/ppopt/sources/` needs updating.
   Automated access to these sites is likely against their terms of service.
+- Whether pick'em games like these are legal is disputed in some places, California among them. Check where you live.
 - FanDuel coverage is narrower for NHL and MLB. Only markets seen and verified so far are mapped.
 - Estimates are only as good as the sportsbooks' prices and the assumptions above.
 
@@ -314,7 +341,7 @@ Agent skills from these repos were used to plan, design and build this project w
 
 ```bash
 make test     # Python (pytest) and web (Vitest) unit tests
-make e2e      # Playwright against a separate container on port 8001 with canned odds, a canned board and a stand-in ntfy (:8002)
+make e2e      # Playwright against a separate container on port 8001 with canned odds, canned boards and a stand-in ntfy (:8002)
 make up       # rebuild and restart the app on port 8000
 ```
 
@@ -325,6 +352,6 @@ with hot reload and proxies `/api` to the app on port 8000.
 `CLAUDE.md` has the conventions and skills for working on this with Claude Code. `DESIGN.md` has the engine's design, `docs/adr/` the architecture decisions, and `docs/sprints.md`
 the web app's build log. Engine code is in `src/ppopt/`: `odds.py` (vig removal), `payouts.py`
 (EV maths), `slips.py` (lineup building), `promo_model.py` (promo estimates),
-`matching.py`/`pricing.py` (joining PrizePicks to the books), `sources/` (data fetching),
+`matching.py`/`pricing.py` (joining a platform to the books), `sources/` (data fetching),
 `progress.py` (run progress), `cli.py` (the CLI and the shared `report_for`) and `web.py` (the
 HTTP API). The page is in `web/src/`.

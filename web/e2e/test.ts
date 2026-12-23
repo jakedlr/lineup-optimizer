@@ -20,8 +20,8 @@ export const ALERT_DEFAULTS = {
 
 // Run settings, alert settings, auto runs and the latest run live on the server (docs/adr/0003-server-side-auto-runs.md),
 // shared by every spec. Each test leaves auto runs off (so a real quarter mark can't start a run mid-suite), the run
-// settings at the engine's defaults but for PrizePicks alone (a spec about several platforms chooses them), the alert settings at theirs (no topic) with what was last alerted forgotten, so
-// the suite refuses to run against the real app. Only one run goes at a time, so the specs that start runs run one at
+// settings at the engine's defaults but for PrizePicks alone (a spec about several platforms chooses them), the alert
+// settings at theirs (no topic) with what was last alerted forgotten, so the suite refuses to run against the real app. Only one run goes at a time, so the specs that start runs run one at
 // a time (playwright.config.ts).
 export const test = base.extend<{ serverState: void }>({
   serverState: [
