@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from ppopt import cli
 from ppopt.sources.platforms import load_platforms
-from ppopt.web import create_app
+from ppopt.web import create_app, report_by_platform
 from tests.test_cli import FIX, NOW, markets, pp_payload, run
 from tests.test_config_override import root_with_overrides
 
@@ -17,7 +17,7 @@ PRIZEPICKS = json.loads((ROOT / "platforms.json").read_text())["prizepicks"]
 @pytest.mark.parametrize("mode, argv", [("cash", []), ("boost", ["--boost", "1.4"]), ("bonus", ["--bonus"])])
 def test_prizepicks_report_is_what_it_was_before_there_were_platforms(mode, argv):
     recorded = json.loads((FIX / "pp_reports.json").read_text())  # by commit b6e395b, on the same board and odds
-    assert json.loads(json.dumps(run(argv))) == recorded[mode]
+    assert json.loads(json.dumps(run(argv))) == report_by_platform(recorded[mode])["platforms"][0]
 
 
 def test_an_unknown_payout_model_is_refused_by_name(tmp_path):

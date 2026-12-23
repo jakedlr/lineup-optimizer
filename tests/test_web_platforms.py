@@ -1,0 +1,161 @@
+"""Several platforms behind the web app: a board store each, one run over all of them, and data from before."""
+
+import json
+import os
+
+import pytest
+from fastapi.testclient import TestClient
+
+from ppopt.web import create_app
+from tests.test_auto_runs import MARK, auto_run
+from tests.test_cli import NOW, ROOT, markets, pp, pp_payload
+from tests.test_run_platforms import entry, sleeper_markets, sleeper_payload
+from tests.test_web import NDJSON, feed, feed_down, saved_board, stream, upload
+
+BOTH = {"platforms": ["prizepicks", "sleeper"]}
+
+
+def app(tmp_path, collect=None, **feeds):
+    feeds = {"prizepicks": feed(), "sleeper": feed(sleeper_payload()), **feeds}
+    collect = collect or (lambda *a: ([*markets(), *sleeper_markets()], []))
+    return TestClient(create_app(static_dir=tmp_path, data_dir=tmp_path / "data", root=ROOT, collect=collect,
+                                 now=lambda: NOW, fetch_boards=feeds, clock=lambda: MARK - 100))
+
+
+def test_one_run_prices_both_platforms_and_asks_for_odds_once(tmp_path):
+    asked = []
+
+    def collect(*a):
+        asked.append(a)
+        return [*markets(), *sleeper_markets()], []
+
+    report = app(tmp_path, collect).post("/api/run", json=BOTH).json()
+    assert [(p["id"], p["status"]) for p in report["platforms"]] == [("prizepicks", "ok"), ("sleeper", "ok")]
+    assert len(asked) == 1
+    assert entry(report, "sleeper")["board"]["source"] == "fetched"
+
+
+@pytest.mark.parametrize("down, up", [("sleeper", "prizepicks"), ("prizepicks", "sleeper")])
+def test_either_platform_can_fail_alone(tmp_path, down, up):
+    report = app(tmp_path, **{down: feed_down("HTTP 503")}).post("/api/run", json=BOTH).json()
+    assert entry(report, up)["status"] == "ok" and entry(report, up)["legs"]
+    assert entry(report, down)["status"] == "failed" and "HTTP 503" in entry(report, down)["reason"]
+
+
+def test_a_failed_sleeper_fetch_falls_back_on_its_own_saved_board(tmp_path):
+    app(tmp_path).post("/api/boards/sleeper/fetch")
+    old = NOW.timestamp() - 45 * 60
+    os.utime(tmp_path / "data" / "boards" / "sleeper.json", (old, old))
+    sleeper = entry(app(tmp_path, sleeper=feed_down()).post("/api/run", json=BOTH).json(), "sleeper")
+    assert sleeper["status"] == "ok"
+    [warning] = sleeper["warnings"]
+    assert "Sleeper's public feed" in warning and "fetched 45 min ago" in warning
+    assert "Sleeper lines may have moved" in warning
+
+
+def test_a_run_announces_each_platforms_board(tmp_path):
+    client = app(tmp_path)
+    _, events = stream(client, BOTH)
+    boards = {e["platform"]: e["board"] for e in events if e["type"] == "board"}
+    assert boards == client.get("/api/boards").json() and set(boards) == {"prizepicks", "sleeper"}
+    assert events[1]["step"] == "Fetching the PrizePicks and Sleeper boards"
+
+
+def test_boards_are_saved_apart(tmp_path):
+    client = app(tmp_path)
+    assert client.get("/api/boards").json() == {"prizepicks": None, "sleeper": None}
+    info = client.post("/api/boards/sleeper/fetch").json()
+    assert (info["source"], info["projections"]) == ("fetched", 4)
+    assert client.get("/api/boards").json() == {"prizepicks": None, "sleeper": info}
+    assert json.loads((tmp_path / "data" / "boards" / "sleeper.json").read_text()) == sleeper_payload()
+
+
+def test_sleepers_board_cannot_be_uploaded_and_unknown_platforms_are_404(tmp_path):
+    client = app(tmp_path)
+    file = {"file": ("b.json", b"{}", "application/json")}
+    assert client.put("/api/boards/sleeper", files=file).status_code == 409
+    assert client.put("/api/boards/nosuch", files=file).status_code == 404
+    assert client.post("/api/boards/nosuch/fetch").status_code == 404
+
+
+def test_the_page_is_told_which_platforms_there_are(tmp_path):
+    platforms = app(tmp_path).get("/api/options").json()["platforms"]
+    assert [(p["id"], p["name"], p["slip_names"]["power"], p["promos"]) for p in platforms] == [
+        ("prizepicks", "PrizePicks", "Power", True), ("sleeper", "Sleeper", "Max", False)]
+
+
+@pytest.mark.parametrize("body, problem", [
+    ({**BOTH, "promos": {"sleeper": {"bonus": True}}}, "promos aren't priced on Sleeper yet"),
+    ({"platforms": ["sleeper"], "promos": {"prizepicks": {"boost": 1.5}}}, "isn't in the run"),
+])
+def test_a_promo_that_cannot_apply_is_refused(tmp_path, body, problem):
+    r = app(tmp_path).post("/api/run", json=body)
+    assert r.status_code == 422 and problem in r.json()["detail"]
+
+
+def test_a_promo_applies_to_its_own_platform_only(tmp_path):
+    client = app(tmp_path)
+    plain = client.post("/api/run", json=BOTH).json()
+    boosted = client.post("/api/run", json={**BOTH, "promos": {"prizepicks": {"boost": 1.5}}}).json()
+    assert pp(boosted)["promo"] == "boost 1.5x" and pp(boosted)["slips"] != pp(plain)["slips"]
+    assert entry(boosted, "sleeper")["slips"] == entry(plain, "sleeper")["slips"]
+
+
+# --- auto runs ----------------------------------------------------------------------------------
+
+def test_one_failed_platform_leaves_auto_runs_on(tmp_path):
+    client = app(tmp_path, sleeper=feed_down("HTTP 503"))
+    latest = auto_run(client)
+    assert entry(latest["report"], "sleeper")["status"] == "failed" and pp(latest["report"])["legs"]
+    assert client.get("/api/status").json()["auto"]["enabled"] is True
+
+
+def test_every_platform_failing_switches_auto_runs_off_naming_each(tmp_path):
+    client = app(tmp_path, sleeper=feed_down("HTTP 503"), prizepicks=feed_down("HTTP 429"))
+    auto_run(client)
+    auto = client.get("/api/status").json()["auto"]
+    assert auto["enabled"] is False
+    assert "HTTP 503" in auto["off_reason"] and "HTTP 429" in auto["off_reason"]
+
+
+# --- data from before there were platforms --------------------------------------------------------
+
+def test_the_old_board_becomes_prizepicks_board_keeping_its_age(tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "board.json").write_text(json.dumps(pp_payload()))
+    (data / "board.meta.json").write_text(json.dumps({"projections": 11, "source": "fetched", "filename": None}))
+    saved = NOW.timestamp() - 600
+    os.utime(data / "board.json", (saved, saved))
+    info = saved_board(app(tmp_path))
+    assert (info["projections"], info["source"]) == (11, "fetched")
+    assert info["saved_at"] == "2026-10-22T18:50:00+00:00"
+    assert not (data / "board.json").exists() and not (data / "board.meta.json").exists()
+
+
+def test_an_old_board_never_replaces_a_newer_one(tmp_path):
+    client = app(tmp_path)
+    info = upload(client).json()
+    (tmp_path / "data" / "board.json").write_text("{}")
+    assert saved_board(app(tmp_path)) == info
+
+
+def test_an_old_latest_run_opens_as_a_prizepicks_only_report(tmp_path):
+    old = json.loads((ROOT / "tests" / "fixtures" / "pp_reports.json").read_text())["boost"]
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "latest.json").write_text(json.dumps({
+        "id": "abc", "started_by": "manual", "started_at": NOW.isoformat(), "finished_at": NOW.isoformat(),
+        "report": {**old, "live_requests": 3}}))
+    report = app(tmp_path).get("/api/report/latest").json()["report"]
+    assert report["settings"]["platforms"] == ["prizepicks"] and report["live_requests"] == 3
+    [only] = report["platforms"]
+    assert (only["name"], only["promo"], len(only["legs"])) == ("PrizePicks", "boost 1.4x", len(old["legs"]))
+    assert only["slips"][0]["name"] in ("Power", "Flex") and "legs" not in report
+
+
+def test_settings_saved_before_there_were_platforms_cover_all_of_them(tmp_path):
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "settings.json").write_text(json.dumps(
+        {"sports": ["NBA"], "stake": 25.0, "hours": 12, "devig": "shin", "ref_slip": "flex6"}))
+    settings = app(tmp_path).get("/api/settings").json()
+    assert settings["platforms"] == ["prizepicks", "sleeper"] and settings["stake"] == 25.0

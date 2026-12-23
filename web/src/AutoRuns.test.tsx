@@ -2,12 +2,12 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import { controlledRun, fakeServer, head, localTime, options, report, routes, runInfo, streamed } from './test/fixtures'
+import { controlledRun, fakeServer, head, localTime, options, report, routes, runInfo, savedBoards, streamed } from './test/fixtures'
 import { fakeNotification } from './test/fakeNotification'
 
 // Sprint 9: run settings, auto runs and the latest run live on the server (docs/adr/0003-server-side-auto-runs.md).
 
-const board = () => Response.json({ saved_at: new Date().toISOString(), projections: 11, source: 'fetched' })
+const board = () => savedBoards({ saved_at: new Date().toISOString(), projections: 11, source: 'fetched' })
 let server: ReturnType<typeof fakeServer>
 
 function stub(table: Parameters<typeof routes>[0] = {}) {
@@ -16,7 +16,7 @@ function stub(table: Parameters<typeof routes>[0] = {}) {
       ...server.routes,
       'GET /api/health': () => Response.json({ status: 'ok' }),
       'GET /api/options': () => Response.json(options),
-      'GET /api/board': board,
+      'GET /api/boards': board,
       'POST /api/run': () => Response.json(report),
       ...table,
     }),
@@ -184,7 +184,7 @@ describe('Watching a run this page did not start', () => {
 
     run.event({ type: 'progress', done: 3, total: 10, step: 'DraftKings NBA' })
     await screen.findByText('30%')
-    run.event({ type: 'board', board: { saved_at: new Date().toISOString(), projections: 30253, source: 'fetched' } })
+    run.event({ type: 'board', platform: 'prizepicks', board: { saved_at: new Date().toISOString(), projections: 30253, source: 'fetched' } })
     expect(await screen.findByText(/30,253 lines/)).toBeInTheDocument()
 
     ends(run, { type: 'report', report })

@@ -102,6 +102,10 @@ class FixedTable:
         return break_even(self.table[slip_type][size], size, boost)
 
 
+def load_fixed_table(path: str | Path) -> FixedTable:
+    return FixedTable(load_payouts(path))
+
+
 def _sums_of_products(values) -> list[float]:
     """For k = 0..n, the sum over every combination of k values of their product."""
     sums = [1.0]

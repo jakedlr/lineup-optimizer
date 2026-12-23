@@ -7,7 +7,7 @@ from ppopt.matching import Config, config_file
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = ["payouts.json", "books.json", "stats.json", "teams.json", "aliases.json",
-         "platforms.json"]
+         "platforms.json", "sleeper_payouts.json"]
 
 
 def root_with_overrides(tmp_path, **overrides):
@@ -37,7 +37,8 @@ def test_payout_override_changes_the_engine_and_the_options(tmp_path):
 
     payouts = json.loads((ROOT / "payouts.json").read_text())
     payouts["power"] = {"2": {"2": 3.0}, "3": {"3": 6.0}}  # Power 4-6 removed
-    root = root_with_overrides(tmp_path, payouts=payouts)
+    prizepicks = json.loads((ROOT / "platforms.json").read_text())["prizepicks"]
+    root = root_with_overrides(tmp_path, payouts=payouts, platforms={"prizepicks": prizepicks})
 
     opts = TestClient(create_app(static_dir=tmp_path, data_dir=tmp_path / "data", root=root)).get("/api/options").json()
     assert [r for r in opts["ref_slips"] if r.startswith("power")] == ["power2", "power3"]

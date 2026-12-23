@@ -9,11 +9,11 @@ test.beforeAll(() => removeFeed())
 const FAILED = /couldn't fetch the board from PrizePicks' partner feed/i
 
 test('with no feed and no board, the page says why and opens the upload fallback', async ({ page, request }) => {
-  test.skip((await request.get('/api/board')).ok(), 'needs a container with no board yet, as `make e2e` starts')
+  test.skip((await (await request.get('/api/boards')).json()).prizepicks !== null, 'needs a container with no board yet, as `make e2e` starts')
   await page.goto('/')
   const panel = page.getByRole('region', { name: 'Board' })
   await expect(panel.getByText(FAILED)).toBeVisible()
-  await expect(panel.getByText(FAILED)).toContainText('/feed/projections.json')
+  await expect(panel.getByText(FAILED)).toContainText('/feed/prizepicks.json')
   await expect(panel.getByText('No board yet.')).toBeVisible()
   await expect(panel.locator('details')).toHaveAttribute('open', '')
   await expect(panel.getByRole('button', { name: 'Choose file' })).toBeVisible()
@@ -52,8 +52,8 @@ test('with no feed, an auto run does not fall back: it switches auto runs off an
   // The page sees it within one look at the server.
   await expect(toggle).toHaveAttribute('aria-checked', 'false', { timeout: 10_000 })
   const reason = page.locator('.auto-note')
-  await expect(reason).toContainText(/the board couldn't be fetched from PrizePicks' partner feed/)
-  await expect(reason).toContainText('/feed/projections.json')
+  await expect(reason).toContainText(/couldn't fetch the board from PrizePicks' partner feed/)
+  await expect(reason).toContainText('/feed/prizepicks.json')
   await expect(reason).toContainText(/so auto runs were switched off/)
   await expect(page.getByRole('alert')).toContainText(/so auto runs were switched off/) // the run's failure, marked
   await expect(page.getByRole('alert')).toContainText(/^Auto run · \d\d:\d\d/)

@@ -688,8 +688,8 @@ one that wasn't used.
       1% when all hit, capped at 1000x and 600x
 - [x] A line is played on the side with the higher `p × m`; the best slip equals brute force on 9 games
 - [x] Sleeper's board is read from its public feed, with player names kept for a day and start times from the game picker
-- [ ] One run shows both platforms, asks for odds once for both, and either can fail alone
-- [ ] `board.json` moves to `boards/prizepicks.json`, and an old `latest.json` still opens
-- [ ] `./getOdds --platform sleeper` and `--board PLATFORM=PATH` work; PrizePicks alone stays the CLI's default
+- [x] One run shows both platforms, asks for odds once for both, and either can fail alone
+- [x] `board.json` moves to `boards/prizepicks.json`, and an old `latest.json` still opens
+- [x] `./getOdds --platform sleeper` and `--board PLATFORM=PATH` work; PrizePicks alone stays the CLI's default
 - [ ] The overview, with a platform's detail below it (desktop) or in its place (phone), signed off from screenshots
 - [ ] README, DESIGN and the page's title updated; review done, fixes in a second commit

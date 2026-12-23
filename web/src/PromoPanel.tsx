@@ -5,6 +5,7 @@ import { Segmented } from './Segmented'
 import type { Problem, Promotion } from './settings'
 
 interface Props {
+  platform: string
   promotion: Promotion
   onChange: (next: Promotion) => void
   sports: string[]
@@ -26,7 +27,7 @@ function matches(line: BoardLine, query: string) {
     .every((word) => hay.includes(word))
 }
 
-function LegPicker({ sports, hours, boardKey, onAdd }: Omit<Props, 'promotion' | 'onChange' | 'problem'> & { onAdd: (l: PromoLeg) => void }) {
+function LegPicker({ platform, sports, hours, boardKey, onAdd }: Omit<Props, 'promotion' | 'onChange' | 'problem'> & { onAdd: (l: PromoLeg) => void }) {
   // Each fetch result is tagged with what it was fetched for, so stale results are simply ignored.
   const [fetched, setFetched] = useState<{ key: string; lines?: BoardLine[]; error?: string } | null>(null)
   const [query, setQuery] = useState('')
@@ -40,13 +41,13 @@ function LegPicker({ sports, hours, boardKey, onAdd }: Omit<Props, 'promotion' |
   useEffect(() => {
     if (!requestKey) return
     let live = true
-    getBoardLines(sportsKey.split(','), hours!)
+    getBoardLines(platform, sportsKey.split(','), hours!)
       .then((lines) => live && setFetched({ key: requestKey, lines }))
       .catch((e) => live && setFetched({ key: requestKey, error: e instanceof Error ? e.message : String(e) }))
     return () => {
       live = false
     }
-  }, [requestKey, sportsKey, hours])
+  }, [platform, requestKey, sportsKey, hours])
 
   const current = fetched?.key === requestKey ? fetched : null
   const lines = current?.lines ?? null
@@ -162,7 +163,7 @@ function LegPicker({ sports, hours, boardKey, onAdd }: Omit<Props, 'promotion' |
   )
 }
 
-export function PromoPanel({ promotion, onChange, sports, hours, boardKey, problem }: Props) {
+export function PromoPanel({ platform, promotion, onChange, sports, hours, boardKey, problem }: Props) {
   const set = (patch: Partial<Promotion>) => onChange({ ...promotion, ...patch })
   const feedPromosApply = promotion.kind !== 'bonus' && promotion.kind !== 'boost'
 
@@ -228,6 +229,7 @@ export function PromoPanel({ promotion, onChange, sports, hours, boardKey, probl
             </ul>
           )}
           <LegPicker
+            platform={platform}
             sports={sports}
             hours={hours}
             boardKey={boardKey}

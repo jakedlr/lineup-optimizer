@@ -29,6 +29,17 @@ def markets():
     ]
 
 
+def pp(report):
+    """PrizePicks' part of a run's report."""
+    [entry] = [p for p in report["platforms"] if p["id"] == "prizepicks"]
+    return entry
+
+
+def board(payload=None):
+    """The boards of a run on PrizePicks alone."""
+    return {"prizepicks": cli.Board(payload or pp_payload())}
+
+
 def run(argv):
     args = cli.parse_args(argv)
     return cli.run(args, ROOT, pp_payload(), markets(), NOW)
@@ -71,7 +82,7 @@ def test_promotions_are_mutually_exclusive(argv, capsys):
     assert "not allowed with" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("argv", [["--boost", "0.9"], ["--stake", "0"], ["--size", "7"], ["--ref-slip", "power9"]])
+@pytest.mark.parametrize("argv", [["--boost", "0.9"], ["--stake", "0"], ["--size", "9"], ["--ref-slip", "power9"]])
 def test_rejects_bad_values(argv):
     with pytest.raises(SystemExit):
         cli.parse_args(argv)
@@ -166,7 +177,7 @@ def test_main_json_output(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(cli, "utcnow", lambda: NOW)
     assert cli.main(["--pp-file", str(pp_file), "--json"], root=ROOT) == 0
     out = json.loads(capsys.readouterr().out)
-    assert {"legs", "slips", "ref_slip", "unmatched", "warnings"} <= set(out)
+    assert {"legs", "slips", "ref_slip", "unmatched", "warnings"} <= set(pp(out))
 
 
 def test_main_table_output(tmp_path, capsys, monkeypatch):
@@ -182,11 +193,11 @@ def test_main_table_output(tmp_path, capsys, monkeypatch):
 
 
 def test_main_fetches_the_board_by_default(capsys, monkeypatch):
-    monkeypatch.setattr(cli.prizepicks, "fetch", lambda http: pp_payload())
+    monkeypatch.setattr(cli.prizepicks, "fetch_raw", lambda http: json.dumps(pp_payload()).encode())
     monkeypatch.setattr(cli, "collect_markets", lambda *a, **k: (markets(), []))
     monkeypatch.setattr(cli, "utcnow", lambda: NOW)
     assert cli.main(["--json"], root=ROOT) == 0
-    assert json.loads(capsys.readouterr().out)["legs"]
+    assert pp(json.loads(capsys.readouterr().out))["legs"]
 
 
 def test_pp_file_skips_the_fetch(tmp_path, capsys, monkeypatch):
@@ -196,7 +207,7 @@ def test_pp_file_skips_the_fetch(tmp_path, capsys, monkeypatch):
     def fetch(http):
         raise AssertionError("fetched the board despite --pp-file")
 
-    monkeypatch.setattr(cli.prizepicks, "fetch", fetch)
+    monkeypatch.setattr(cli.prizepicks, "fetch_raw", fetch)
     monkeypatch.setattr(cli, "collect_markets", lambda *a, **k: (markets(), []))
     monkeypatch.setattr(cli, "utcnow", lambda: NOW)
     assert cli.main(["--pp-file", str(pp_file), "--json"], root=ROOT) == 0
@@ -208,7 +219,7 @@ def test_a_failed_board_fetch_names_the_reason_and_the_pp_file_fallback(capsys, 
     def fetch(http):
         raise FetchError("HTTP 503 from the partner feed")
 
-    monkeypatch.setattr(cli.prizepicks, "fetch", fetch)
+    monkeypatch.setattr(cli.prizepicks, "fetch_raw", fetch)
     assert cli.main([], root=ROOT) == 2
     err = capsys.readouterr().err
     assert "partner feed" in err and "HTTP 503 from the partner feed" in err
@@ -226,20 +237,27 @@ def test_pp_file_help_calls_it_the_fallback(capsys):
 def _row(sport, game, player, line, stat_label, prob, promo_type=""):
     return {
         "sport": sport, "game": game, "player": player, "side": "over", "line": line,
-        "stat_label": stat_label, "prob": prob, "books": {"draftkings": prob}, "disagreement": 0.0,
+        "stat_label": stat_label, "prob": prob, "multiplier": 1.0, "books": {"draftkings": prob}, "disagreement": 0.0,
         "promo_type": promo_type, "modelled": False, "edge": 0.05, "same_game": False,
     }
+
+
+def entry(**found):
+    return {"id": "prizepicks", "name": "PrizePicks", "status": "ok", "reason": "", "estimated": False, "board": None,
+            "promo": None, "left_out": {}, "ref_slip": None, "legs": [], "slips": [], "unmatched": {},
+            "unmatched_lines": [], "warnings": [], **found}
 
 
 def test_format_report_shows_sport_and_matchup():
     maye = _row("NFL", "NFL:CHI-NE", "Drake Maye", 249.5, "Pass Yards", 0.623, promo_type="taco")
     embiid = _row("NBA", "NBA:CLE-PHI", "Joel Embiid", 35.5, "Pts+Rebs+Asts", 0.581)
     report = {
-        "settings": {"sports": ["NFL", "NBA"], "hours": 24, "stake": 10.0, "devig": "multiplicative", "mode": "cash"},
-        "ref_slip": {"type": "power", "size": 2, "break_even": 0.573},
-        "legs": [maye, embiid],
-        "slips": [{"type": "power", "size": 2, "ev": 1.23, "ev_pct": 0.123, "legs": [maye, embiid]}],
-        "unmatched": {}, "unmatched_lines": [], "warnings": [],
+        "settings": {"sports": ["NFL", "NBA"], "hours": 24, "stake": 10.0, "devig": "multiplicative"},
+        "platforms": [entry(
+            ref_slip={"type": "power", "name": "Power", "size": 2, "break_even": 0.573}, legs=[maye, embiid],
+            slips=[{"type": "power", "name": "Power", "size": 2, "ev": 1.23, "ev_pct": 0.123, "legs": [maye, embiid]}],
+        )],
+        "warnings": [],
     }
     lines = cli.format_report(report, top=25, verbose=False).splitlines()
 
@@ -282,16 +300,16 @@ def test_report_for_collects_markets_for_the_board_and_merges_warnings():
         return markets(), ["fanduel unavailable: test"]
 
     args = cli.parse_args([])
-    report = cli.report_for(args, ROOT, pp_payload(), http=None, now=NOW, collect=collect)
+    report = cli.report_for(args, ROOT, board(), http=None, now=NOW, collect=collect)
     assert seen["wanted"] == {("NFL", CHI_NE): {"pass_yards", "pass_rush_yards"}, ("NBA", PHI_CLE): {"pts_rebs_asts"}}
     assert "fanduel unavailable: test" in report["warnings"]
-    assert report["legs"]
+    assert pp(report)["legs"]
 
 
 def test_report_for_without_any_odds_is_a_user_error():
     args = cli.parse_args([])
     with pytest.raises(cli.UserError, match="no sportsbook odds"):
-        cli.report_for(args, ROOT, pp_payload(), http=None, now=NOW, collect=lambda *a: ([], ["x down"]))
+        cli.report_for(args, ROOT, board(), http=None, now=NOW, collect=lambda *a: ([], ["x down"]))
 
 
 def test_report_for_a_board_with_no_games_in_the_window_says_so_without_fetching():
@@ -301,7 +319,7 @@ def test_report_for_a_board_with_no_games_in_the_window_says_so_without_fetching
     args = cli.parse_args([])
     later = datetime(2026, 11, 2, 19, 0, tzinfo=timezone.utc)  # every fixture game has started
     with pytest.raises(cli.UserError, match="no PrizePicks games start in the next 24 hours"):
-        cli.report_for(args, ROOT, pp_payload(), http=None, now=later, collect=collect)
+        cli.report_for(args, ROOT, board(), http=None, now=later, collect=collect)
 
 
 # --- progress ----------------------------------------------------------------
@@ -316,7 +334,7 @@ def test_report_for_estimates_requests_from_the_board_before_fetching():
     http = SimpleNamespace(progress=Progress(seen.append))
     snapshot = {}
     collect = lambda h, *a: (snapshot.update(seen[-1]), (markets(), []))[1]
-    cli.report_for(cli.parse_args([]), ROOT, pp_payload(), http=http, now=NOW, collect=collect)
+    cli.report_for(cli.parse_args([]), ROOT, board(), http=http, now=NOW, collect=collect)
 
     # The board needs NFL pass yards + pass+rush yards (CHI-NE) and NBA pts+rebs+asts (CLE-PHI); one league page each.
     dk = (1 + 2) + (1 + 1) + 1 + 1  # a subcategory per needed stat
@@ -362,7 +380,7 @@ def test_collect_markets_passes_on_book_warnings(monkeypatch, tmp_path):
 def test_no_games_in_window_message_fits_cli_and_app():
     later = datetime(2026, 11, 2, 19, 0, tzinfo=timezone.utc)
     with pytest.raises(cli.UserError) as e:
-        cli.report_for(cli.parse_args(["--sports", "NHL"]), ROOT, pp_payload(), http=None, now=later,
+        cli.report_for(cli.parse_args(["--sports", "NHL"]), ROOT, board(), http=None, now=later,
                        collect=lambda *a: (_ for _ in ()).throw(AssertionError("no fetch")))
     msg = str(e.value)
     assert "no PrizePicks games start in the next 24 hours in NHL" in msg
@@ -372,7 +390,7 @@ def test_no_games_in_window_message_fits_cli_and_app():
 def test_no_games_in_window_message_lists_leagues_with_a_space():
     later = datetime(2026, 11, 2, 19, 0, tzinfo=timezone.utc)
     with pytest.raises(cli.UserError, match="in NFL, NHL;"):
-        cli.report_for(cli.parse_args(["--sports", "NFL,NHL"]), ROOT, pp_payload(), http=None, now=later,
+        cli.report_for(cli.parse_args(["--sports", "NFL,NHL"]), ROOT, board(), http=None, now=later,
                        collect=lambda *a: (_ for _ in ()).throw(AssertionError("no fetch")))
 
 
@@ -383,7 +401,7 @@ def test_games_with_only_dropped_feed_promos_are_not_fetched(argv):
     payload["data"] = [p for p in payload["data"] if p["attributes"].get("is_promo")]
     assert payload["data"]
     with pytest.raises(cli.UserError, match="no PrizePicks games"):
-        cli.report_for(cli.parse_args(argv), ROOT, payload, http=None, now=NOW,
+        cli.report_for(cli.parse_args(argv), ROOT, board(payload), http=None, now=NOW,
                        collect=lambda *a: (_ for _ in ()).throw(AssertionError("fetched a promo-only game")))
 
 
@@ -391,7 +409,7 @@ def test_report_for_parses_the_board_once(monkeypatch):
     calls = []
     real = cli.prizepicks.parse
     monkeypatch.setattr(cli.prizepicks, "parse", lambda *a, **k: calls.append(1) or real(*a, **k))
-    cli.report_for(cli.parse_args([]), ROOT, pp_payload(), http=None, now=NOW, collect=lambda *a: (markets(), []))
+    cli.report_for(cli.parse_args([]), ROOT, board(), http=None, now=NOW, collect=lambda *a: (markets(), []))
     assert len(calls) == 1
 
 
@@ -413,8 +431,8 @@ def test_report_counts_live_sportsbook_requests_and_a_cached_rerun_counts_none(t
 
     fetch = lambda url: (200, b"{}")
     args = cli.parse_args([])
-    first = cli.report_for(args, ROOT, pp_payload(), Http(tmp_path, fetch=fetch), NOW, collect=_fetching_collect)
-    second = cli.report_for(args, ROOT, pp_payload(), Http(tmp_path, fetch=fetch), NOW, collect=_fetching_collect)
+    first = cli.report_for(args, ROOT, board(), Http(tmp_path, fetch=fetch), NOW, collect=_fetching_collect)
+    second = cli.report_for(args, ROOT, board(), Http(tmp_path, fetch=fetch), NOW, collect=_fetching_collect)
     assert first["live_requests"] == 1
     assert second["live_requests"] == 0
 
@@ -424,9 +442,9 @@ def test_no_cache_report_counts_every_request_live(tmp_path):
 
     fetch = lambda url: (200, b"{}")
     args = cli.parse_args(["--no-cache"])
-    cli.report_for(args, ROOT, pp_payload(), Http(tmp_path, fetch=fetch), NOW, collect=_fetching_collect)
+    cli.report_for(args, ROOT, board(), Http(tmp_path, fetch=fetch), NOW, collect=_fetching_collect)
     http = Http(tmp_path, use_cache=not args.no_cache, fetch=fetch)
-    assert cli.report_for(args, ROOT, pp_payload(), http, NOW, collect=_fetching_collect)["live_requests"] == 1
+    assert cli.report_for(args, ROOT, board(), http, NOW, collect=_fetching_collect)["live_requests"] == 1
 
 
 def test_live_requests_leave_out_the_prizepicks_fetch(tmp_path):
@@ -434,7 +452,7 @@ def test_live_requests_leave_out_the_prizepicks_fetch(tmp_path):
 
     http = Http(tmp_path, fetch=lambda url: (200, b"{}"), sleep=lambda s: None)
     http.get_json("https://prizepicks.test/projections")  # the board, fetched before pricing
-    report = cli.report_for(cli.parse_args([]), ROOT, pp_payload(), http, NOW, collect=_fetching_collect)
+    report = cli.report_for(cli.parse_args([]), ROOT, board(), http, NOW, collect=_fetching_collect)
     assert report["live_requests"] == 1
 
 
@@ -464,7 +482,7 @@ def test_report_carries_how_long_the_run_took():
         clock.now += 3.0  # fetching the books
         return markets(), []
 
-    report = cli.report_for(cli.parse_args([]), ROOT, pp_payload(), http=None, now=NOW, collect=collect, clock=clock)
+    report = cli.report_for(cli.parse_args([]), ROOT, board(), http=None, now=NOW, collect=collect, clock=clock)
     assert report["timing"] == {"seconds": 3.0, "books": {}, "summary": "Run took 3.0s"}
 
 
@@ -487,9 +505,8 @@ def test_each_book_is_timed_with_its_own_live_requests(monkeypatch, tmp_path):
 
 def test_format_report_ends_with_the_run_timing():
     report = {
-        "settings": {"sports": ["NFL"], "hours": 24, "stake": 10.0, "devig": "worst", "mode": "cash"},
-        "ref_slip": {"type": "power", "size": 2, "break_even": 0.573},
-        "legs": [], "slips": [], "unmatched": {}, "unmatched_lines": [], "warnings": [],
+        "settings": {"sports": ["NFL"], "hours": 24, "stake": 10.0, "devig": "worst"},
+        "platforms": [entry()], "warnings": [],
         "timing": {"seconds": 1.0, "books": {}, "summary": "Run took 1.0s"},
     }
     assert cli.format_report(report, top=25, verbose=False).splitlines()[-1] == "Run took 1.0s"
@@ -516,7 +533,7 @@ def test_a_manual_promo_legs_stat_is_fetched_too():
 
     args = cli.parse_args(["--promoLeg", "NFL", "CHI vs NE", "Caleb Williams", "Over 1.5 Pass TDs"])
     with pytest.raises(cli.UserError):  # no book prices pass TDs in markets(); the needs are what matter here
-        cli.report_for(args, ROOT, pp_payload(), http=None, now=NOW, collect=collect)
+        cli.report_for(args, ROOT, board(), http=None, now=NOW, collect=collect)
     assert seen["needs"][("NFL", CHI_NE)] == {"pass_yards", "pass_rush_yards", "pass_tds"}
 
 
@@ -572,9 +589,10 @@ def test_a_board_of_only_unmapped_stats_reports_them_unpriced_without_fetching()
     payload = pp_payload()
     for p in payload["data"]:
         p["attributes"]["stat_type"] = "Fantasy Score"  # no book prices it
-    report = cli.report_for(cli.parse_args([]), ROOT, payload, http=None, now=NOW,
+    report = cli.report_for(cli.parse_args([]), ROOT, board(payload), http=None, now=NOW,
                             collect=lambda *a: (_ for _ in ()).throw(AssertionError("nothing to fetch")))
-    assert report["legs"] == [] and report["unmatched"]
+    assert pp(report)["legs"] == [] and pp(report)["unmatched"]
+    assert pp(report)["status"] == "nothing_priced"
 
 
 @pytest.mark.parametrize("book, words", [

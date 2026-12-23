@@ -2,13 +2,13 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import { controlledRun, fakeServer, head, localTime, options, report, routes, runInfo } from './test/fixtures'
+import { controlledRun, fakeServer, head, localTime, options, report, routes, runInfo, savedBoards } from './test/fixtures'
 
 // Sprint 11, M1–M2 and MO-6: one column that puts Run and the report first and the setup after them; on a phone Run
 // sits in a bar at the foot of the screen with the auto runs switch (the time of the next run stays in the page); the
 // theme is chosen at the foot of the page; and a run started here brings its progress into view.
 
-const board = () => Response.json({ saved_at: new Date().toISOString(), projections: 11, source: 'fetched' })
+const board = () => savedBoards({ saved_at: new Date().toISOString(), projections: 11, source: 'fetched' })
 let server: ReturnType<typeof fakeServer>
 
 function stub(table: Parameters<typeof routes>[0] = {}) {
@@ -16,7 +16,7 @@ function stub(table: Parameters<typeof routes>[0] = {}) {
     routes({
       ...server.routes,
       'GET /api/options': () => Response.json(options),
-      'GET /api/board': board,
+      'GET /api/boards': board,
       'POST /api/run': () => Response.json(report),
       ...table,
     }),

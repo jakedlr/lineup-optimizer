@@ -12,6 +12,9 @@ _QUERY = "projections?per_page=1000&single_stat=true&game_mode=pickem"
 URL = f"https://partner-api.prizepicks.com/{_QUERY}"  # the partner feed: the whole board, plain HTTP
 APP_URL = f"https://api.prizepicks.com/{_QUERY}"  # the app's feed, behind DataDome: only a logged-in browser gets it
 
+FEED = "PrizePicks' partner feed"
+LEFT_OUT: dict[str, str] = {}
+
 
 def is_feed(payload) -> bool:
     """Whether this parsed JSON looks like a PrizePicks projections feed."""

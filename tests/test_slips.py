@@ -125,8 +125,8 @@ def test_best_slips_passes_promo_options():
 
 # --- platforms that price picks individually --------------------------------------------------
 
-SLEEPER = PerPick({"max": {2: {2: 1.0}, 3: {3: 1.08}, 5: {5: 1.1235}},
-                   "flex": {3: {2: 1.0}, 5: {3: 0.72, 4: 0.19, 5: 0.235}}}, caps={"max": 1000, "flex": 600})
+SLEEPER = PerPick({"power": {2: {2: 1.0}, 3: {3: 1.08}, 5: {5: 1.1235}},
+                   "flex": {3: {2: 1.0}, 5: {3: 0.72, 4: 0.19, 5: 0.235}}}, caps={"power": 1000, "flex": 600})
 
 
 def paying(game, prob, multiplier, player):
@@ -136,7 +136,7 @@ def paying(game, prob, multiplier, player):
 
 def test_a_longer_shot_that_pays_enough_beats_a_likelier_leg_in_the_same_game():
     legs = [paying("A", 0.60, 1.55, "likelier"), paying("A", 0.45, 2.20, "worth more"), paying("B", 0.55, 1.80, "b")]
-    slip = best_slip_under(legs, SLEEPER, "max", 2, stake=10)
+    slip = best_slip_under(legs, SLEEPER, "power", 2, stake=10)
     assert {l.player for l in slip.legs} == {"worth more", "b"}
     # 0.45 x 2.20 = 0.99 and 0.55 x 1.80 = 0.99: a slip worth 0.9801 of its stake.
     assert slip.ev == pytest.approx(-0.199)
@@ -157,7 +157,7 @@ def _slow_ev(combo, weights):
 
 
 @pytest.mark.parametrize("seed", range(4))
-@pytest.mark.parametrize("slip_type, size", [("max", 3), ("flex", 3), ("max", 5), ("flex", 5)])
+@pytest.mark.parametrize("slip_type, size", [("power", 3), ("flex", 3), ("power", 5), ("flex", 5)])
 def test_a_per_pick_slip_matches_brute_force_on_nine_games(seed, slip_type, size):
     rng = random.Random(seed)
     legs = []

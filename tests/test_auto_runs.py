@@ -7,8 +7,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ppopt.web import create_app
-from tests.test_cli import NOW, markets
-from tests.test_web import ROOT, feed
+from tests.test_cli import NOW, markets, pp
+from tests.test_web import ROOT, feed, saved_board
 
 MARK = NOW.timestamp()  # 19:00 UTC: a quarter mark
 assert MARK % 900 == 0
@@ -22,18 +22,19 @@ def make(tmp_path, collect=None, fetch_board=None, clock=lambda: MARK - 100, **k
     """An app over `tmp_path/data` whose scheduler's wall clock reads `clock()` (epoch seconds)."""
     collect = collect or (lambda *a: (markets(), []))
     return TestClient(create_app(static_dir=tmp_path, data_dir=tmp_path / "data", root=ROOT, collect=collect,
-                                 now=lambda: NOW, fetch_board=fetch_board or feed(), clock=clock, **kw))
+                                 now=lambda: NOW, fetch_boards={"prizepicks": fetch_board or feed()}, clock=clock, **kw))
 
 
 # --- run settings --------------------------------------------------------------------------------
 
-SETTINGS = {"sports": ["NBA", "NHL"], "stake": 20.0, "hours": 12.0, "devig": "shin", "ref_slip": "flex6"}
+SETTINGS = {"sports": ["NBA", "NHL"], "stake": 20.0, "hours": 12.0, "devig": "shin", "ref_slip": "flex6",
+            "platforms": ["prizepicks"]}
 
 
 def test_settings_are_the_cli_defaults_until_saved(tmp_path):
     assert make(tmp_path).get("/api/settings").json() == {
         "sports": ["NFL", "NBA", "NHL", "MLB"], "stake": 10.0, "hours": 24, "devig": "worst", "ref_slip": None,
-        "saved": False, "updated_at": None}
+        "platforms": ["prizepicks", "sleeper"], "saved": False, "updated_at": None}
 
 
 def test_saved_settings_come_back_and_survive_a_restart(tmp_path):
@@ -45,7 +46,7 @@ def test_saved_settings_come_back_and_survive_a_restart(tmp_path):
     assert make(tmp_path).get("/api/settings").json() == saved
     assert json.loads((tmp_path / "data" / "settings.json").read_text()) == {**SETTINGS,
                                                                             "updated_at": NOW.isoformat()}
-    assert not list((tmp_path / "data").glob("*.tmp"))
+    assert not list((tmp_path / "data").rglob("*.tmp"))
 
 
 def test_a_reference_slip_may_be_left_out(tmp_path):
@@ -219,7 +220,7 @@ def test_a_manual_run_is_kept_as_the_latest_and_survives_a_restart(tmp_path):
     assert client.get("/api/report/latest").json() == latest
     assert make(tmp_path).get("/api/report/latest").json() == latest
     assert make(tmp_path).get("/api/status").json()["latest"]["ok"] is True
-    assert not list((tmp_path / "data").glob("*.tmp"))
+    assert not list((tmp_path / "data").rglob("*.tmp"))
 
 
 def test_a_streamed_run_is_kept_as_the_latest_too(tmp_path):
@@ -277,7 +278,7 @@ def test_a_page_joining_a_run_hears_where_it_is_then_the_rest(tmp_path):
         assert r.status_code == 200 and r.headers["content-type"].startswith("application/x-ndjson")
         assert events[0] == own[0] and own[0]["type"] == "run"
         assert events[1]["type"] == "progress" and {"done", "total", "step"} <= set(events[1])
-        assert events[2] == {"type": "board", "board": client.get("/api/board").json()}
+        assert events[2] == {"type": "board", "platform": "prizepicks", "board": saved_board(client)}
         assert all(e["type"] == "progress" for e in events[3:-1])
         assert events[-1] == own[-1] and own[-1]["type"] == "report"
     assert client.get("/api/run/live").status_code == 204
@@ -290,7 +291,7 @@ def test_the_snapshot_is_where_the_run_is_now(tmp_path):
 
     def work(progress, announce):
         progress.step("Fetching the PrizePicks board")
-        announce({"type": "board", "board": {"projections": 3}})
+        announce({"type": "board", "platform": "prizepicks", "board": {"projections": 3}})
         progress.plan("draftkings", "NFL", 4)
         progress.tick("draftkings")
         assert gate.wait(5)
@@ -303,7 +304,7 @@ def test_the_snapshot_is_where_the_run_is_now(tmp_path):
     events = r.current.watch()
     assert next(events)["type"] == "run"
     assert next(events) == {"type": "progress", "done": 1, "total": 4, "step": "Fetching the PrizePicks board"}
-    assert next(events) == {"type": "board", "board": {"projections": 3}}
+    assert next(events) == {"type": "board", "platform": "prizepicks", "board": {"projections": 3}}
     gate.set()
     assert next(events) == {"type": "progress", "done": 2, "total": 4, "step": "Fetching the PrizePicks board"}
     assert next(events) == {"type": "report", "report": {"legs": []}}
@@ -615,20 +616,21 @@ def test_an_auto_run_prices_the_saved_settings_with_feed_promos_and_cached_odds(
 
     client = make(tmp_path, collect=collect)
     client.put("/api/settings", json={"sports": ["NBA"], "stake": 20, "hours": 12, "devig": "shin",
-                                      "ref_slip": "flex6"})
+                                      "ref_slip": "flex6", "platforms": ["prizepicks"]})
     latest = auto_run(client)
     assert latest["started_by"] == "auto" and latest["started_at"] == NOW.isoformat()
     report = latest["report"]
     assert seen == {"sports": ["NBA"], "hours": 12, "use_cache": True}
-    assert report["settings"] == {"sports": ["NBA"], "hours": 12, "stake": 20.0, "devig": "shin", "mode": "cash"}
-    assert report["ref_slip"]["type"] == "flex" and report["ref_slip"]["size"] == 6
+    assert report["settings"] == {"sports": ["NBA"], "hours": 12, "stake": 20.0, "devig": "shin",
+                                  "platforms": ["prizepicks"]}
+    assert pp(report)["ref_slip"]["type"] == "flex" and pp(report)["ref_slip"]["size"] == 6
     assert client.get("/api/status").json()["auto"]["enabled"] is True
 
 
 def test_an_auto_run_takes_the_defaults_until_settings_are_saved(tmp_path):
     report = auto_run(make(tmp_path))["report"]
     assert report["settings"]["sports"] == ["NFL", "NBA", "NHL", "MLB"] and report["settings"]["stake"] == 10.0
-    assert any(l["promo_type"] == "taco" for l in report["legs"]), "feed promos are on"
+    assert any(l["promo_type"] == "taco" for l in pp(report)["legs"]), "feed promos are on"
 
 
 def test_an_auto_run_reuses_a_board_fetched_under_a_minute_ago(tmp_path):
@@ -636,7 +638,7 @@ def test_an_auto_run_reuses_a_board_fetched_under_a_minute_ago(tmp_path):
 
     fetch, calls = counting_feed()
     client = make(tmp_path, fetch_board=fetch)
-    client.post("/api/board/fetch")
+    client.post("/api/boards/prizepicks/fetch")
     age_board(tmp_path, 10)
     assert "report" in auto_run(client) and len(calls) == 1
 
@@ -691,9 +693,10 @@ def test_an_auto_run_whose_board_fetch_fails_does_not_fall_back_and_switches_aut
     from tests.test_web import feed_down, upload
 
     client = make(tmp_path, fetch_board=feed_down("HTTP 429 from the partner feed"))
+    client.patch("/api/settings", json={"platforms": ["prizepicks"]})
     upload(client)  # a saved board a manual run would fall back on
     latest = auto_run(client)
-    reason = ("the board couldn't be fetched from PrizePicks' partner feed (HTTP 429 from the partner feed), "
+    reason = ("couldn't fetch the board from PrizePicks' partner feed (HTTP 429 from the partner feed), "
               "so auto runs were switched off")
     assert latest["error"] == reason and "report" not in latest and latest["started_by"] == "auto"
     status = client.get("/api/status").json()
@@ -816,7 +819,8 @@ def test_the_run_going_is_named_by_the_same_id_in_status_and_both_streams(tmp_pa
 
 def test_a_latest_run_saved_before_runs_had_ids_still_loads_with_no_id(tmp_path):
     (tmp_path / "data").mkdir()
-    old = {"started_by": "auto", "started_at": NOW.isoformat(), "finished_at": NOW.isoformat(), "report": {"x": 1}}
+    old = {"started_by": "auto", "started_at": NOW.isoformat(), "finished_at": NOW.isoformat(),
+           "report": {"platforms": []}}
     (tmp_path / "data" / "latest.json").write_text(json.dumps(old))
     client = make(tmp_path)
     assert client.get("/api/report/latest").json() == {"id": None, **old, "alert": None}
@@ -890,7 +894,7 @@ def test_patching_settings_merges_onto_the_defaults_when_none_are_saved(tmp_path
     r = client.patch("/api/settings", json={"stake": 25})
     assert r.status_code == 200
     expected = {"sports": ["NFL", "NBA", "NHL", "MLB"], "stake": 25.0, "hours": 24, "devig": "worst",
-                "ref_slip": None, "saved": True, "updated_at": NOW.isoformat()}
+                "ref_slip": None, "platforms": ["prizepicks", "sleeper"], "saved": True, "updated_at": NOW.isoformat()}
     assert r.json() == expected
     assert client.get("/api/settings").json() == expected
     assert client.get("/api/status").json()["settings_updated_at"] == NOW.isoformat()

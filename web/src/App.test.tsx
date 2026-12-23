@@ -3,10 +3,10 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import { fakeServer, options, report, routes } from './test/fixtures'
+import { fakeServer, options, report, routes, savedBoards } from './test/fixtures'
 
 const health = () => Response.json({ status: 'ok' })
-const noBoard = () => Response.json({ detail: 'no board yet' }, { status: 404 })
+const noBoard = () => savedBoards(null)
 const feedDown = () =>
   Response.json({ detail: "couldn't fetch the board from PrizePicks' partner feed: HTTP 503 from partner-api" }, { status: 502 })
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString()
@@ -22,7 +22,7 @@ function stub(table: Parameters<typeof routes>[0]) {
       ...server.routes,
       'GET /api/health': health,
       'GET /api/options': () => Response.json(options),
-      'POST /api/board/fetch': feedDown,
+      'POST /api/boards/prizepicks/fetch': feedDown,
       ...table,
     }),
   )
@@ -37,20 +37,20 @@ afterEach(() => {
 
 describe('App shell', () => {
   it('names the app', () => {
-    stub({ 'GET /api/board': noBoard })
+    stub({ 'GET /api/boards': noBoard })
     render(<App />)
     expect(screen.getByRole('heading', { level: 1, name: /prizepicks ev optimizer/i })).toBeInTheDocument()
   })
 
   it('reports the engine online when its status polls are answered', async () => {
-    stub({ 'GET /api/board': noBoard })
+    stub({ 'GET /api/boards': noBoard })
     render(<App />)
     expect(await screen.findByText(/engine online/i)).toBeInTheDocument()
   })
 
   it('reports the engine offline once its status polls go unanswered', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    stub({ 'GET /api/status': () => Promise.reject(new TypeError('network down')), 'GET /api/board': noBoard })
+    stub({ 'GET /api/status': () => Promise.reject(new TypeError('network down')), 'GET /api/boards': noBoard })
     render(<App />)
     await act(() => vi.advanceTimersByTimeAsync(5000))
     expect(await screen.findByText(/engine offline/i)).toBeInTheDocument()
@@ -60,20 +60,20 @@ describe('App shell', () => {
 
 describe('Board', () => {
   // saved_at is fixed before the page mounts, so "N min ago" can't round down to N-1
-  const saved = (source: string) => (m: number, projections = 11) => {
+  const saved = (source: 'fetched' | 'uploaded') => (m: number, projections = 11) => {
     const saved_at = minutesAgo(m)
-    return () => Response.json({ saved_at, projections, source })
+    return () => savedBoards({ saved_at, projections, source })
   }
   const fetched = saved('fetched')
   const uploaded = saved('uploaded')
-  const fetchCalls = (fetchMock: ReturnType<typeof stub>) => fetchMock.mock.calls.filter(([url]) => url === '/api/board/fetch')
+  const fetchCalls = (fetchMock: ReturnType<typeof stub>) => fetchMock.mock.calls.filter(([url]) => url === '/api/boards/prizepicks/fetch')
   const fallback = () => screen.getByText(/upload (one|a board) instead/i).closest('details')!
 
   it('with no board, fetches one on opening, quietly, then says where it came from', async () => {
     let answer!: (r: Response) => void
     const fetchMock = stub({
-      'GET /api/board': noBoard,
-      'POST /api/board/fetch': () => new Promise<Response>((r) => (answer = r)),
+      'GET /api/boards': noBoard,
+      'POST /api/boards/prizepicks/fetch': () => new Promise<Response>((r) => (answer = r)),
     })
     render(<App />)
     expect(await screen.findByText(/fetching board/i)).toBeInTheDocument()
@@ -87,7 +87,7 @@ describe('Board', () => {
   })
 
   it('shows a fresh fetched board and how old it is, without fetching again', async () => {
-    const fetchMock = stub({ 'GET /api/board': fetched(5, 1234) })
+    const fetchMock = stub({ 'GET /api/boards': fetched(5, 1234) })
     render(<App />)
     expect(await screen.findByText(/fetched 5 min ago/i)).toBeInTheDocument()
     expect(screen.getByText(/1,234 lines/i)).toBeInTheDocument()
@@ -97,15 +97,15 @@ describe('Board', () => {
   })
 
   it('says when the board was uploaded instead', async () => {
-    stub({ 'GET /api/board': uploaded(12) })
+    stub({ 'GET /api/boards': uploaded(12) })
     render(<App />)
     expect(await screen.findByText(/uploaded 12 min ago/i)).toBeInTheDocument()
   })
 
   it('fetches a fresh board on opening when the saved one is stale', async () => {
     const fetchMock = stub({
-      'GET /api/board': uploaded(45),
-      'POST /api/board/fetch': () => Response.json({ saved_at: minutesAgo(0), projections: 12, source: 'fetched' }),
+      'GET /api/boards': uploaded(45),
+      'POST /api/boards/prizepicks/fetch': () => Response.json({ saved_at: minutesAgo(0), projections: 12, source: 'fetched' }),
     })
     render(<App />)
     expect(await screen.findByText(/fetched just now/i)).toBeInTheDocument()
@@ -114,7 +114,7 @@ describe('Board', () => {
   })
 
   it('when the fetch fails on a stale board, flags it, says why, and opens the upload fallback', async () => {
-    stub({ 'GET /api/board': uploaded(45) })
+    stub({ 'GET /api/boards': uploaded(45) })
     render(<App />)
     expect(await screen.findByText(/HTTP 503 from partner-api/)).toBeInTheDocument()
     expect(screen.getByText(/uploaded 45 min ago/i)).toBeInTheDocument()
@@ -123,7 +123,7 @@ describe('Board', () => {
   })
 
   it('with no board and a failing fetch, says why, opens the upload fallback, and still lets you run', async () => {
-    stub({ 'GET /api/board': noBoard })
+    stub({ 'GET /api/boards': noBoard })
     render(<App />)
     expect(await screen.findByText(/couldn't fetch the board from PrizePicks' partner feed: HTTP 503/i)).toBeInTheDocument()
     expect(screen.getByText(/no board yet/i)).toBeInTheDocument()
@@ -132,7 +132,7 @@ describe('Board', () => {
   })
 
   it('locks the upload while the board is being fetched', async () => {
-    stub({ 'GET /api/board': noBoard, 'POST /api/board/fetch': () => new Promise<Response>(() => {}) })
+    stub({ 'GET /api/boards': noBoard, 'POST /api/boards/prizepicks/fetch': () => new Promise<Response>(() => {}) })
     render(<App />)
     await screen.findByText(/fetching board/i)
     expect(screen.getByLabelText(/choose board file/i)).toBeDisabled()
@@ -140,8 +140,8 @@ describe('Board', () => {
 
   it('uploads a chosen file and shows the new board', async () => {
     const fetchMock = stub({
-      'GET /api/board': noBoard,
-      'PUT /api/board': () => Response.json({ saved_at: minutesAgo(0), projections: 11, source: 'uploaded' }),
+      'GET /api/boards': noBoard,
+      'PUT /api/boards/prizepicks': () => Response.json({ saved_at: minutesAgo(0), projections: 11, source: 'uploaded' }),
     })
     render(<App />)
     await screen.findByText(/HTTP 503/)
@@ -157,8 +157,8 @@ describe('Board', () => {
 
   it('shows why an upload was rejected', async () => {
     stub({
-      'GET /api/board': noBoard,
-      'PUT /api/board': () => Response.json({ detail: "that file isn't a PrizePicks projections feed" }, { status: 422 }),
+      'GET /api/boards': noBoard,
+      'PUT /api/boards/prizepicks': () => Response.json({ detail: "that file isn't a PrizePicks projections feed" }, { status: 422 }),
     })
     render(<App />)
     await screen.findByText(/HTTP 503/)
@@ -170,7 +170,7 @@ describe('Board', () => {
     let boards = 0
     const before = fetched(20)
     stub({
-      'GET /api/board': () => (boards++ === 0 ? before() : fetched(0, 13)()),
+      'GET /api/boards': () => (boards++ === 0 ? before() : fetched(0, 13)()),
       'POST /api/run': () => Response.json(report),
     })
     render(<App />)
@@ -183,18 +183,18 @@ describe('Board', () => {
 
 describe('Board upload fallback', () => {
   it('links to the app feed the engine names, opening in a new tab', async () => {
-    stub({ 'GET /api/board': noBoard })
+    stub({ 'GET /api/boards': noBoard })
     render(<App />)
     await screen.findByText(/HTTP 503/)
     const link = screen.getByRole('link', { name: /api\.prizepicks\.com\/projections/i })
-    expect(link).toHaveAttribute('href', options.board_app_url)
+    expect(link).toHaveAttribute('href', options.platforms[0].app_url!)
     expect(link).toHaveAttribute('target', '_blank')
     expect(screen.getByRole('link', { name: /app\.prizepicks\.com/i })).toHaveAttribute('href', 'https://app.prizepicks.com')
   })
 
   it('is tucked away while the board is usable', async () => {
     const saved_at = minutesAgo(2)
-    stub({ 'GET /api/board': () => Response.json({ saved_at, projections: 10, source: 'fetched' }) })
+    stub({ 'GET /api/boards': () => savedBoards({ saved_at, projections: 10, source: 'fetched' }) })
     render(<App />)
     await screen.findByText(/fetched 2 min ago/i)
     expect(screen.getByText('Upload a board instead').closest('details')).not.toHaveAttribute('open') // offered quietly
@@ -203,7 +203,7 @@ describe('Board upload fallback', () => {
 
 describe('Run', () => {
   it('shows what a run will produce before the first one', async () => {
-    stub({ 'GET /api/board': () => Response.json({ saved_at: minutesAgo(1), projections: 11, source: 'fetched' }), 'POST /api/run': () => Response.json(report) })
+    stub({ 'GET /api/boards': () => savedBoards({ saved_at: minutesAgo(1), projections: 11, source: 'fetched' }), 'POST /api/run': () => Response.json(report) })
     render(<App />)
     const empty = await screen.findByRole('region', { name: /no report yet/i })
     expect(empty).toHaveTextContent(/best slips.*top legs/i)
@@ -212,7 +212,7 @@ describe('Run', () => {
     expect(screen.queryByRole('region', { name: /no report yet/i })).not.toBeInTheDocument()
   })
 
-  const withBoard = { 'GET /api/board': () => Response.json({ saved_at: minutesAgo(1), projections: 11, source: 'fetched' }) }
+  const withBoard = { 'GET /api/boards': () => savedBoards({ saved_at: minutesAgo(1), projections: 11, source: 'fetched' }) }
 
   it('runs with defaults and renders the report', async () => {
     const fetchMock = stub({ ...withBoard, 'POST /api/run': () => Response.json(report) })
@@ -250,7 +250,7 @@ describe('Run', () => {
 })
 
 describe('Run settings', () => {
-  const withBoard = { 'GET /api/board': () => Response.json({ saved_at: minutesAgo(1), projections: 11, source: 'fetched' }) }
+  const withBoard = { 'GET /api/boards': () => savedBoards({ saved_at: minutesAgo(1), projections: 11, source: 'fetched' }) }
 
   function runBodies(fetchMock: ReturnType<typeof stub>) {
     return fetchMock.mock.calls
@@ -272,8 +272,8 @@ describe('Run settings', () => {
     await screen.findByRole('region', { name: /best slips/i })
     expect(runBodies(fetchMock)).toEqual([
       {
-        sports: ['NFL', 'NBA', 'NHL', 'MLB'], stake: 10, hours: 24, devig: 'worst', ref_slip: null, no_cache: false,
-        bonus: false, boost: null, promo_legs: [], feed_promos: true,
+        platforms: ['prizepicks'], sports: ['NFL', 'NBA', 'NHL', 'MLB'], stake: 10, hours: 24, devig: 'worst', ref_slip: null,
+        no_cache: false, promos: { prizepicks: { bonus: false, boost: null, promo_legs: [], feed_promos: true } },
       },
     ])
   })
@@ -308,8 +308,8 @@ describe('Run settings', () => {
     await userEvent.click(screen.getByRole('button', { name: /^run$/i }))
     await screen.findByRole('region', { name: /best slips/i })
     expect(runBodies(fetchMock)[0]).toEqual({
-      sports: ['NFL', 'NBA', 'NHL', 'MLB'], stake: 25, hours: 6, devig: 'shin', ref_slip: 'flex6', no_cache: true,
-      bonus: false, boost: null, promo_legs: [], feed_promos: true,
+      platforms: ['prizepicks'], sports: ['NFL', 'NBA', 'NHL', 'MLB'], stake: 25, hours: 6, devig: 'shin', ref_slip: 'flex6',
+      no_cache: true, promos: { prizepicks: { bonus: false, boost: null, promo_legs: [], feed_promos: true } },
     })
   })
 
@@ -349,7 +349,7 @@ describe('Run settings', () => {
   })
 
   it('opens on the run settings the server holds, and runs with them', async () => {
-    server.state.settings = { sports: ['NBA'], stake: 7.5, hours: 6, devig: 'shin', ref_slip: 'flex6', saved: true }
+    server.state.settings = { platforms: ['prizepicks'], sports: ['NBA'], stake: 7.5, hours: 6, devig: 'shin', ref_slip: 'flex6', saved: true }
     localStorage.setItem('ppopt.settings.v1', JSON.stringify({ stake: '99', sports: ['NFL'] })) // not this browser's say
     const fetchMock = await openOn('NBA')
     expect(screen.getByRole('button', { name: 'NFL' })).toHaveAttribute('aria-pressed', 'false')
@@ -410,7 +410,7 @@ describe('Run settings', () => {
     )
     const fetchMock = await openOn('NFL')
     await waitFor(() => expect(settingsPatches(fetchMock)).toHaveLength(1))
-    expect(settingsPatches(fetchMock)[0]).toEqual({ sports: ['NFL', 'NHL'], stake: 12, hours: 8, devig: 'shin', ref_slip: 'power3' })
+    expect(settingsPatches(fetchMock)[0]).toEqual({ platforms: ['prizepicks'], sports: ['NFL', 'NHL'], stake: 12, hours: 8, devig: 'shin', ref_slip: 'power3' })
     expect(screen.getByLabelText(/stake/i)).toHaveValue(12)
     await waitFor(() => expect(JSON.parse(localStorage.getItem('ppopt.settings.v1')!)).not.toHaveProperty('stake'))
     expect(JSON.parse(localStorage.getItem('ppopt.settings.v1')!)).toMatchObject({ top: '9', notify: true })
@@ -453,7 +453,7 @@ describe('Run settings', () => {
     expect(screen.getByRole('button', { name: 'NFL' })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByLabelText(/stake/i)).toHaveValue(10)
     await waitFor(() => expect(settingsPatches(fetchMock)).toHaveLength(1))
-    expect(settingsPatches(fetchMock)[0]).toEqual({ sports: ['NBA'], stake: 10, hours: 24, devig: 'worst', ref_slip: null })
+    expect(settingsPatches(fetchMock)[0]).toEqual({ platforms: ['prizepicks'], sports: ['NBA'], stake: 10, hours: 24, devig: 'worst', ref_slip: null })
   })
 
   describe('in step with other tabs (Sprint 9 review)', () => {
@@ -537,7 +537,7 @@ describe('Run settings', () => {
 })
 
 describe('Report controls (no re-run)', () => {
-  const withBoard = { 'GET /api/board': () => Response.json({ saved_at: minutesAgo(1), projections: 11, source: 'fetched' }) }
+  const withBoard = { 'GET /api/boards': () => savedBoards({ saved_at: minutesAgo(1), projections: 11, source: 'fetched' }) }
 
   async function withReport() {
     const fetchMock = stub({ ...withBoard, 'POST /api/run': () => Response.json(report) })
@@ -593,8 +593,8 @@ describe('Report controls (no re-run)', () => {
 })
 
 describe('Promotions', () => {
-  const withBoard = { 'GET /api/board': () => Response.json({ saved_at: minutesAgo(1), projections: 11, source: 'fetched' }) }
-  const LINES = 'GET /api/board/lines?sports=NFL%2CNBA%2CNHL%2CMLB&hours=24'
+  const withBoard = { 'GET /api/boards': () => savedBoards({ saved_at: minutesAgo(1), projections: 11, source: 'fetched' }) }
+  const LINES = 'GET /api/boards/prizepicks/lines?sports=NFL%2CNBA%2CNHL%2CMLB&hours=24'
   const boardLines = [
     { sport: 'NBA', matchup: 'CLE vs PHI', player: 'Joel Embiid', stat_label: 'Points', line: 27.5 },
     { sport: 'NBA', matchup: 'CLE vs PHI', player: 'Joel Embiid', stat_label: 'Pts+Rebs+Asts', line: 35.5 },
@@ -618,7 +618,7 @@ describe('Promotions', () => {
     await userEvent.click(screen.getByRole('button', { name: /^run$/i }))
     await screen.findByRole('region', { name: /best slips/i })
     const call = fetchMock.mock.calls.find(([url]) => url === '/api/run')!
-    return JSON.parse(String(call[1]!.body))
+    return JSON.parse(String(call[1]!.body)).promos.prizepicks
   }
 
   it('defaults to none, with feed promos on', async () => {
@@ -718,7 +718,7 @@ describe('Promotions', () => {
 })
 
 describe('Run progress', () => {
-  const withBoard = { 'GET /api/board': () => Response.json({ saved_at: minutesAgo(1), projections: 11, source: 'fetched' }) }
+  const withBoard = { 'GET /api/boards': () => savedBoards({ saved_at: minutesAgo(1), projections: 11, source: 'fetched' }) }
 
   /** A run response we feed by hand, one chunk at a time. */
   function controlledRun() {
@@ -782,7 +782,7 @@ describe('Run progress', () => {
     const run = controlledRun()
     const saved_at = minutesAgo(20) // fixed before mount, so it can't read 19 or 20 depending on timing
     stub({
-      'GET /api/board': () => Response.json({ saved_at, projections: 11, source: 'uploaded' }),
+      'GET /api/boards': () => savedBoards({ saved_at, projections: 11, source: 'uploaded' }),
       'POST /api/run': run.response,
     })
     render(<App />)
@@ -790,7 +790,7 @@ describe('Run progress', () => {
     expect(await screen.findByText(/uploaded 20 min ago/i)).toBeInTheDocument()
 
     run.event({ type: 'progress', done: 0, total: 0, step: 'Fetching the PrizePicks board' })
-    run.event({ type: 'board', board: { saved_at: minutesAgo(0), projections: 30253, source: 'fetched' } })
+    run.event({ type: 'board', platform: 'prizepicks', board: { saved_at: minutesAgo(0), projections: 30253, source: 'fetched' } })
     expect(await screen.findByText(/30,253 lines/)).toBeInTheDocument()
     expect(screen.getByText(/^fetched/i)).toBeInTheDocument()
     expect(screen.queryByText(/uploaded 20 min ago/i)).not.toBeInTheDocument()
@@ -832,7 +832,7 @@ describe('Theme', () => {
   })
 
   it('follows the system by default and can be forced light or dark, remembered', async () => {
-    stub({ 'GET /api/board': noBoard })
+    stub({ 'GET /api/boards': noBoard })
     render(<App />)
     const theme = screen.getByRole('group', { name: /theme/i })
     expect(within(theme).getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'true')
@@ -849,7 +849,7 @@ describe('Theme', () => {
 
   it('starts from the remembered theme', async () => {
     localStorage.setItem('ppopt.theme', 'light')
-    stub({ 'GET /api/board': noBoard })
+    stub({ 'GET /api/boards': noBoard })
     render(<App />)
     expect(within(screen.getByRole('group', { name: /theme/i })).getByRole('button', { name: 'Light' })).toHaveAttribute(
       'aria-pressed',
@@ -860,8 +860,8 @@ describe('Theme', () => {
 })
 
 describe('Review fixes', () => {
-  const withBoard = { 'GET /api/board': () => Response.json({ saved_at: minutesAgo(1), projections: 11, source: 'fetched' }) }
-  const LINES = 'GET /api/board/lines?sports=NFL%2CNBA%2CNHL%2CMLB&hours=24'
+  const withBoard = { 'GET /api/boards': () => savedBoards({ saved_at: minutesAgo(1), projections: 11, source: 'fetched' }) }
+  const LINES = 'GET /api/boards/prizepicks/lines?sports=NFL%2CNBA%2CNHL%2CMLB&hours=24'
   const boardLines = [{ sport: 'NBA', matchup: 'CLE vs PHI', player: 'Joel Embiid', stat_label: 'Pts+Rebs+Asts', line: 35.5 }]
 
   async function addEmbiidPromo() {
@@ -881,7 +881,7 @@ describe('Review fixes', () => {
   })
 
   it('blocks a run whose promo leg is in a league that is not selected', async () => {
-    stub({ ...withBoard, [LINES]: () => Response.json(boardLines), 'GET /api/board/lines?sports=NFL%2CNHL%2CMLB&hours=24': () => Response.json([]) })
+    stub({ ...withBoard, [LINES]: () => Response.json(boardLines), 'GET /api/boards/prizepicks/lines?sports=NFL%2CNHL%2CMLB&hours=24': () => Response.json([]) })
     render(<App />)
     await screen.findByRole('button', { name: 'NBA', pressed: true })
     await addEmbiidPromo()
@@ -894,7 +894,7 @@ describe('Review fixes', () => {
     stub({
       ...withBoard,
       [LINES]: () => Response.json(boardLines),
-      'PUT /api/board': () => Response.json({ saved_at: new Date().toISOString(), projections: 9, source: 'uploaded' }),
+      'PUT /api/boards/prizepicks': () => Response.json({ saved_at: new Date().toISOString(), projections: 9, source: 'uploaded' }),
     })
     render(<App />)
     await screen.findByRole('button', { name: 'NBA', pressed: true })
@@ -920,12 +920,12 @@ describe('Review fixes', () => {
 })
 
 describe('Opening board fetch (Sprint 8 review)', () => {
-  const fetchCalls = (fetchMock: ReturnType<typeof stub>) => fetchMock.mock.calls.filter(([url]) => url === '/api/board/fetch')
+  const fetchCalls = (fetchMock: ReturnType<typeof stub>) => fetchMock.mock.calls.filter(([url]) => url === '/api/boards/prizepicks/fetch')
   const runButton = () => screen.getByRole('button', { name: /^run$/i })
 
   it('holds Run while the opening fetch is going, says why, so a run cannot hit the feed right behind it', async () => {
     let answer!: (r: Response) => void
-    stub({ 'GET /api/board': noBoard, 'POST /api/board/fetch': () => new Promise<Response>((r) => (answer = r)) })
+    stub({ 'GET /api/boards': noBoard, 'POST /api/boards/prizepicks/fetch': () => new Promise<Response>((r) => (answer = r)) })
     render(<App />)
     await screen.findByRole('button', { name: 'NBA', pressed: true })
     await screen.findByText(/fetching board/i)
@@ -939,8 +939,8 @@ describe('Opening board fetch (Sprint 8 review)', () => {
 
   it('sends one fetch per page open, even when StrictMode mounts twice', async () => {
     const fetchMock = stub({
-      'GET /api/board': noBoard,
-      'POST /api/board/fetch': () => Response.json({ saved_at: minutesAgo(0), projections: 12, source: 'fetched' }),
+      'GET /api/boards': noBoard,
+      'POST /api/boards/prizepicks/fetch': () => Response.json({ saved_at: minutesAgo(0), projections: 12, source: 'fetched' }),
     })
     render(
       <StrictMode>

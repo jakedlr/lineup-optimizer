@@ -4,9 +4,10 @@ import { open, type FileHandle } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
 const FIXTURE = new URL('../../tests/fixtures/pp_projections.json', import.meta.url)
-// Mounted into the e2e container as its partner feed (docker-compose.e2e.yml, PPOPT_BOARD_FILE).
+// Mounted into the e2e container as its platforms' feeds, one <platform>.json each (docker-compose.e2e.yml,
+// PPOPT_BOARD_DIR).
 const FEED_DIR = new URL('./.feed/', import.meta.url)
-const FEED = new URL('projections.json', FEED_DIR)
+const FEED = new URL('prizepicks.json', FEED_DIR)
 
 /** The fixture board with every game moved to two hours from now, so it falls inside the run window. */
 export function freshBoard(): Buffer {

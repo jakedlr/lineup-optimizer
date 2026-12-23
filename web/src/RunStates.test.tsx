@@ -2,10 +2,10 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import { controlledRun, fakeServer, head, localTime, options, report, routes, runInfo, streamed } from './test/fixtures'
+import { controlledRun, fakeServer, head, localTime, options, report, routes, runInfo, savedBoards, streamed } from './test/fixtures'
 
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString()
-const board = () => Response.json({ saved_at: minutesAgo(1), projections: 11, source: 'fetched' })
+const board = () => savedBoards({ saved_at: minutesAgo(1), projections: 11, source: 'fetched' })
 
 let server: ReturnType<typeof fakeServer>
 beforeEach(() => {
@@ -23,7 +23,7 @@ function stub(table: Parameters<typeof routes>[0] = {}) {
       ...server.routes,
       'GET /api/health': () => Response.json({ status: 'ok' }),
       'GET /api/options': () => Response.json(options),
-      'GET /api/board': board,
+      'GET /api/boards': board,
       ...table,
     }),
   )

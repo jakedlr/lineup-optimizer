@@ -1,5 +1,5 @@
 {
-  "_note": "One entry per platform. 'board': 'fetched' from the platform's own feed. 'payout_model': 'fixed_table' pays by size and hits from the table in 'payouts'. 'checked': the date the payouts were last compared with the app, null if never recorded.",
+  "_note": "One entry per platform, in the order the page lists them. 'board': 'fetched' from the platform's own feed. 'payout_model': 'fixed_table' pays by size and hits; 'per_pick' pays by the multipliers of the picks that hit. 'payouts' names the file with the figures. 'slip_names': the platform's own names for Power (every pick must hit) and Flex. 'promos': whether a run can price promos on it. 'checked': the date the payouts were last compared with the app, null if never recorded.",
   "prizepicks": {
     "name": "PrizePicks",
     "abbr": "PP",
@@ -7,6 +7,17 @@
     "payout_model": "fixed_table",
     "payouts": "payouts.json",
     "slip_names": {"power": "Power", "flex": "Flex"},
+    "promos": true,
     "checked": null
+  },
+  "sleeper": {
+    "name": "Sleeper",
+    "abbr": "SL",
+    "board": "fetched",
+    "payout_model": "per_pick",
+    "payouts": "sleeper_payouts.json",
+    "slip_names": {"power": "Max", "flex": "Flex"},
+    "promos": false,
+    "checked": "2026-12-23"
   }
 }

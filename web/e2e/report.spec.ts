@@ -4,7 +4,7 @@ import { expect, run, test } from './test.ts'
 // feed serves the fixture board (e2e/board.ts).
 
 test('the board comes from the partner feed, and a run uses it (reused within a minute of the fetch) and reports on it', async ({ page, request }) => {
-  const fetched = await request.post('/api/board/fetch')
+  const fetched = await request.post('/api/boards/prizepicks/fetch')
   expect(fetched.status()).toBe(200)
   expect(await fetched.json()).toMatchObject({ source: 'fetched', projections: 11 })
 

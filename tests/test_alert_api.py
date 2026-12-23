@@ -24,7 +24,7 @@ DEFAULTS = {"server": "https://ntfy.sh", "topic": "", "token_set": False, "timez
 def make(tmp_path, ntfy=None, collect=None, fetch_board=None, **kw) -> TestClient:
     collect = collect or (lambda *a: (markets(), []))
     return TestClient(create_app(static_dir=tmp_path, data_dir=tmp_path / "data", root=ROOT, collect=collect,
-                                 now=lambda: NOW, fetch_board=fetch_board or feed(), clock=lambda: MARK - 100,
+                                 now=lambda: NOW, fetch_boards={"prizepicks": fetch_board or feed()}, clock=lambda: MARK - 100,
                                  ntfy_http=ntfy or Transport(), **kw))
 
 
@@ -49,7 +49,7 @@ def test_patching_alert_settings_merges_and_survives_a_restart(tmp_path):
              "medium": {"enabled": False, "edge": 0.5, "legs": 4}}
     assert r.json() == saved
     assert make(tmp_path).get("/api/alerts").json() == saved
-    assert not list((tmp_path / "data").glob("*.tmp"))
+    assert not list((tmp_path / "data").rglob("*.tmp"))
 
 
 def test_the_token_is_saved_but_never_sent_back(tmp_path):

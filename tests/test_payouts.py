@@ -126,7 +126,7 @@ def sleeper():
     ((2.11, 1.85, 1.65), 6.95), ((1.78, 2.10, 1.82, 1.60, 1.78, 1.75), 37.97),
 ])
 def test_max_pays_what_sleeper_showed(multipliers, paid):
-    assert sleeper().payout("max", len(multipliers), multipliers) == pytest.approx(paid, rel=0.001, abs=0.01)
+    assert sleeper().payout("power", len(multipliers), multipliers) == pytest.approx(paid, rel=0.001, abs=0.01)
 
 
 @pytest.mark.parametrize("multipliers, paid", [
@@ -147,18 +147,18 @@ def test_flex_pays_only_the_combinations_that_hit():
     assert sleeper().payout("flex", 3, picks[:1]) == 0
 
 
-@pytest.mark.parametrize("slip_type, cap", [("max", 1000), ("flex", 600)])
+@pytest.mark.parametrize("slip_type, cap", [("power", 1000), ("flex", 600)])
 def test_a_sleeper_payout_is_capped(slip_type, cap):
     longshots = (2.88, 3.96, 3.31, 3.11, 3.72, 3.73)  # 1,824x by the rule; the app stopped at 1000x and 600x
     assert sleeper().payout(slip_type, 6, longshots) == cap
 
 
 def test_the_cap_counts_in_the_ev():
-    capped = sleeper().ev([(1.0, 4.0)] * 6, "max", 10)  # certain to hit, 4,096x and more without the cap
+    capped = sleeper().ev([(1.0, 4.0)] * 6, "power", 10)  # certain to hit, 4,096x and more without the cap
     assert capped == (pytest.approx(9990), pytest.approx(999))
 
 
-@pytest.mark.parametrize("slip_type, size, needed", [("max", 2, 0.562), ("max", 3, 0.548)])
+@pytest.mark.parametrize("slip_type, size, needed", [("power", 2, 0.562), ("power", 3, 0.548)])
 def test_what_a_usual_sleeper_pick_needs_to_break_even(slip_type, size, needed):
     assert sleeper().break_even(slip_type, size) / 1.78 == pytest.approx(needed, abs=0.0006)
 

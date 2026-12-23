@@ -17,6 +17,9 @@ async function realReport(page: Page): Promise<Report> {
   return (await (await page.request.get('/api/report/latest')).json()).report
 }
 
+/** `report` with PrizePicks' part changed. */
+const withEntry = (report: Report, over: Report): Report => ({ ...report, platforms: [{ ...report.platforms[0], ...over }] })
+
 /** The next Run answers with `report` (as a plain JSON answer, which the page takes as the run's report). */
 async function answerWith(page: Page, report: Report) {
   await page.route('**/api/run', (route) => route.fulfill({ json: report }), { times: 1 })
@@ -49,8 +52,8 @@ test.describe('on a phone', () => {
 
   test("a long player name in a slip wraps whole, never cut short", async ({ page }) => {
     const report = await realReport(page)
-    const slips = report.slips.map((s: Report) => ({ ...s, legs: s.legs.map((l: Report, i: number) => (i ? l : { ...l, player: LONG_NAME })) }))
-    await answerWith(page, { ...report, slips })
+    const slips = report.platforms[0].slips.map((s: Report) => ({ ...s, legs: s.legs.map((l: Report, i: number) => (i ? l : { ...l, player: LONG_NAME })) }))
+    await answerWith(page, withEntry(report, { slips }))
     const who = page.getByRole('region', { name: 'Best Slips' }).locator('.slip-leg .who', { hasText: LONG_NAME }).first()
     await expect(who).toBeVisible()
     const cut = await who.evaluate((el) => el.scrollWidth > el.clientWidth + 1 || getComputedStyle(el).textOverflow === 'ellipsis')
@@ -60,8 +63,8 @@ test.describe('on a phone', () => {
 
   test("a slip's heading wraps under a large EV rather than overflowing its card", async ({ page }) => {
     const report = await realReport(page)
-    const slips = report.slips.map((s: Report) => ({ ...s, ev: 123456.78, ev_pct: 12.3456 }))
-    await answerWith(page, { ...report, slips })
+    const slips = report.platforms[0].slips.map((s: Report) => ({ ...s, ev: 123456.78, ev_pct: 12.3456 }))
+    await answerWith(page, withEntry(report, { slips }))
     const headers = page.getByRole('region', { name: 'Best Slips' }).locator('.slip header')
     await expect(headers.first()).toContainText('+$123,456.78')
     const spill = await headers.evaluateAll((hs) => hs.filter((h) => h.scrollWidth > h.clientWidth + 1).length)
@@ -148,13 +151,13 @@ test.describe('on a desktop', () => {
 
   test("each book's figures line up in their own column, a dash where a book has no price", async ({ page }) => {
     const report = await realReport(page)
-    const [first, ...rest] = report.legs as Report[]
+    const [first, ...rest] = report.platforms[0].legs as Report[]
     // The columns are every book that priced any leg, in name order; this copy of the first leg keeps only its first.
-    const books = [...new Set((report.legs as Report[]).flatMap((l) => Object.keys(l.books)))].sort()
+    const books = [...new Set((report.platforms[0].legs as Report[]).flatMap((l) => Object.keys(l.books)))].sort()
     expect(books.length).toBeGreaterThan(1) // the canned odds price legs at more than one book
     const kept = Object.keys(first.books)[0]
     const missing = { ...first, line: first.line + 1, books: { [kept]: first.books[kept] } }
-    await answerWith(page, { ...report, legs: [first, missing, ...rest] })
+    await answerWith(page, withEntry(report, { legs: [first, missing, ...rest] }))
     const columns = await page
       .getByRole('region', { name: 'Top Legs' })
       .locator('tbody tr:not(.below-row) .c-books')
@@ -166,8 +169,8 @@ test.describe('on a desktop', () => {
 
   test('a negative edge is grey, and a divider row names the break-even the legs below it miss', async ({ page }) => {
     const report = await realReport(page)
-    const below = report.legs.map((l: Report, i: number) => (i === report.legs.length - 1 ? { ...l, edge: -0.021 } : l))
-    await answerWith(page, { ...report, legs: below })
+    const below = report.platforms[0].legs.map((l: Report, i: number) => (i === report.platforms[0].legs.length - 1 ? { ...l, edge: -0.021 } : l))
+    await answerWith(page, withEntry(report, { legs: below }))
     const legs = page.getByRole('region', { name: 'Top Legs' })
     await expect(legs.locator('.below-row')).toHaveText(/^Below the (Power|Flex) \d break-even, \d+\.\d% per leg$/)
     const colours = await legs.locator('.c-edge').evaluateAll((tds) =>

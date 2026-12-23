@@ -33,7 +33,7 @@ test('switching auto runs on names the next quarter mark; off again, it goes', a
 
 test('an auto run is watched to its report, with Run held meanwhile and the run notification at the end', async ({ page, request }) => {
   // An uploaded board is never reused, so the auto run fetches one, from a feed that answers when this spec says.
-  expect((await request.put('/api/board', { multipart: { file: boardFile() } })).ok()).toBe(true)
+  expect((await request.put('/api/boards/prizepicks', { multipart: { file: boardFile() } })).ok()).toBe(true)
   await page.goto('/')
   await autoSwitch(page).click()
   await expect(autoSwitch(page)).toHaveAttribute('aria-checked', 'true')

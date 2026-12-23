@@ -12,6 +12,8 @@ export interface Leg {
   stat: string
   stat_label: string
   prob: number
+  /** What this pick contributes to a payout; 1 where every pick pays alike (GLOSSARY: Pick multiplier). */
+  multiplier: number
   books: Record<string, number>
   disagreement: number
   promo_type: string
@@ -22,6 +24,8 @@ export interface Leg {
 
 export interface Slip {
   type: 'power' | 'flex'
+  /** The platform's own name for the type: Power is "Max" on Sleeper. */
+  name: string
   size: number
   ev: number
   ev_pct: number
@@ -36,13 +40,34 @@ export interface UnpricedLine {
   reason: string
 }
 
-export interface Report {
-  settings: { sports: string[]; hours: number; stake: number; devig: string; mode: string }
-  ref_slip: { type: string; size: number; break_even: number }
+/** One platform's part of a report. Every field is there whatever the status. */
+export interface PlatformReport {
+  id: string
+  name: string
+  status: 'ok' | 'failed' | 'nothing_priced'
+  /** Why it failed, or priced nothing; "" when ok. */
+  reason: string
+  estimated: boolean
+  /** The board it was priced from (null when it failed, or in a report from before boards were recorded). */
+  board: BoardInfo | null
+  /** The promo it was priced with, in words: "bonus", "boost 1.4x". */
+  promo: string | null
+  /** Leagues of the run this platform isn't read for, and why. */
+  left_out: Record<string, string>
+  /** The slip edges are against: `break_even` is what a pick must be worth, so a leg's own is that over its multiplier. */
+  ref_slip: { type: 'power' | 'flex'; name: string; size: number; break_even: number } | null
   legs: Leg[]
   slips: Slip[]
   unmatched: Record<string, number>
   unmatched_lines: UnpricedLine[]
+  warnings: string[]
+}
+
+export interface Report {
+  settings: { sports: string[]; hours: number; stake: number; devig: string; platforms: string[] }
+  /** One entry per platform in the run, in platforms.json's order. */
+  platforms: PlatformReport[]
+  /** The whole run's: what went wrong at the sportsbooks. */
   warnings: string[]
   /** Sportsbook requests the run made live, not answered from the odds cache. 0 means a cached run. */
   live_requests: number
@@ -57,17 +82,27 @@ export interface Report {
 export interface BoardInfo {
   saved_at: string
   projections: number
-  /** Where the board came from: PrizePicks' partner feed, or a file uploaded as the fallback. */
+  /** Where the board came from: the platform's own feed, or a file uploaded as the fallback. */
   source: 'fetched' | 'uploaded'
+}
+
+/** What the engine knows of a platform (platforms.json). */
+export interface PlatformOption {
+  id: string
+  name: string
+  slip_names: Record<string, string>
+  /** Whether a run can price promos on it. */
+  promos: boolean
+  /** The app's own feed, for saving a board by hand when the fetch fails; null where that can't be done. */
+  app_url: string | null
 }
 
 export interface Options {
   sports: string[]
   devig: string[]
   ref_slips: string[]
-  defaults: { sports: string[]; hours: number; stake: number; devig: string; ref_slip: string | null }
-  /** The PrizePicks app's feed, for saving a board by hand when the fetch fails. */
-  board_app_url: string
+  defaults: SavedSettings
+  platforms: PlatformOption[]
 }
 
 export interface BoardLine {
@@ -82,17 +117,23 @@ export interface PromoLeg extends BoardLine {
   side: Side
 }
 
+/** One platform's promo for a run: at most one kind. */
+export interface PromoRequest {
+  bonus: boolean
+  boost: number | null
+  promo_legs: PromoLeg[]
+  feed_promos: boolean
+}
+
 export interface RunSettings {
+  platforms: string[]
   sports: string[]
   stake: number
   hours: number
   devig: string
   ref_slip: string | null
   no_cache: boolean
-  bonus: boolean
-  boost: number | null
-  promo_legs: PromoLeg[]
-  feed_promos: boolean
+  promos: Record<string, PromoRequest>
 }
 
 export class ApiError extends Error {
@@ -130,26 +171,27 @@ async function json<T>(res: Response): Promise<T> {
   throw new ApiError(detail, res.status)
 }
 
-export async function getBoard(): Promise<BoardInfo | null> {
-  const res = await fetch('/api/board')
-  if (res.status === 404) return null
-  return json(res)
+/** Every platform's saved board; null where there's none. */
+export type Boards = Record<string, BoardInfo | null>
+
+export async function getBoards(): Promise<Boards> {
+  return json(await fetch('/api/boards'))
 }
 
-/** Fetch the board from PrizePicks' partner feed and save it. Fails with the reason when the feed can't be read. */
-export async function fetchBoard(): Promise<BoardInfo> {
-  return json(await fetch('/api/board/fetch', { method: 'POST' }))
+/** Fetch a platform's board from its feed and save it. Fails with the reason when the feed can't be read. */
+export async function fetchBoard(platform: string): Promise<BoardInfo> {
+  return json(await fetch(`/api/boards/${platform}/fetch`, { method: 'POST' }))
 }
 
-export async function putBoard(file: File): Promise<BoardInfo> {
+export async function putBoard(platform: string, file: File): Promise<BoardInfo> {
   const body = new FormData()
   body.append('file', file)
-  return json(await fetch('/api/board', { method: 'PUT', body }))
+  return json(await fetch(`/api/boards/${platform}`, { method: 'PUT', body }))
 }
 
-export async function getBoardLines(sports: string[], hours: number): Promise<BoardLine[]> {
+export async function getBoardLines(platform: string, sports: string[], hours: number): Promise<BoardLine[]> {
   const query = new URLSearchParams({ sports: sports.join(','), hours: String(hours) })
-  return json(await fetch(`/api/board/lines?${query}`))
+  return json(await fetch(`/api/boards/${platform}/lines?${query}`))
 }
 
 export async function getOptions(): Promise<Options> {
@@ -174,14 +216,14 @@ export interface RunHead {
 type RunEvent =
   | ({ type: 'run' } & RunHead)
   | ({ type: 'progress' } & RunProgress)
-  | { type: 'board'; board: BoardInfo }
+  | { type: 'board'; platform: string; board: BoardInfo }
   | { type: 'report'; report: Report }
   | { type: 'error'; detail: string }
 
 export interface RunListener {
   onRun?: (run: RunHead) => void
   onProgress?: (p: RunProgress) => void
-  onBoard?: (b: BoardInfo) => void
+  onBoard?: (platform: string, b: BoardInfo) => void
 }
 
 /**
@@ -207,7 +249,7 @@ async function follow(res: Response, on: RunListener): Promise<Report> {
       const event = JSON.parse(line) as RunEvent
       if (event.type === 'run') on.onRun?.({ id: event.id, started_by: event.started_by, started_at: event.started_at })
       else if (event.type === 'progress') on.onProgress?.({ done: event.done, total: event.total, step: event.step })
-      else if (event.type === 'board') on.onBoard?.(event.board)
+      else if (event.type === 'board') on.onBoard?.(event.platform, event.board)
       else if (event.type === 'report') return event.report
       else throw new RunFailed(event.detail)
     }
@@ -216,8 +258,8 @@ async function follow(res: Response, on: RunListener): Promise<Report> {
 }
 
 /**
- * Run the engine. The server streams NDJSON: a "run" event naming the run, progress events, a "board" event once the
- * run has fetched and saved the board, then one "report" or "error". Closing the stream cancels the run.
+ * Run the engine. The server streams NDJSON: a "run" event naming the run, progress events, a "board" event as each
+ * platform's board is fetched and saved, then one "report" or "error". Closing the stream cancels the run.
  * A plain JSON answer (an older server, or an error found before the run started) is handled too. While another run
  * is going the server refuses with 409 (an ApiError with that status).
  */
@@ -251,6 +293,7 @@ export async function watchRun(on: RunListener, signal: AbortSignal): Promise<Re
 
 /** The run settings every run starts from (GLOSSARY: Run settings), as the server keeps them. */
 export interface SavedSettings {
+  platforms: string[]
   sports: string[]
   stake: number
   hours: number

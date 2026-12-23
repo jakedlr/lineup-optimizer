@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import { AlertNote } from './AlertNote'
-import type { AlertOutcome, Leg, Report } from './api'
+import type { AlertOutcome, Leg, PlatformReport, Report } from './api'
 import {
   ago,
   bookAbbr,
@@ -22,6 +22,8 @@ type SlipFilter = Pick<Settings, 'slipType' | 'slipSize'>
 
 interface Props extends SlipFilter {
   report: Report
+  /** The platform's part of it to show. */
+  entry: PlatformReport
   /** Which run it came from: "Auto run · 14:15", "Run · 14:08", "Previous run · 09:53". */
   label?: string
   /** When that run started, for the report's age. */
@@ -42,9 +44,9 @@ interface Props extends SlipFilter {
 const signClass = (s: -1 | 0 | 1, below: string) => (s > 0 ? 'pos' : s < 0 ? below : '')
 
 /** The run settings a report was made with, as one line: "$10 stake · worst-case devig · NFL, NBA · next 24 h". */
-function settingsLine(s: Report['settings']) {
+function settingsLine(s: Report['settings'], promo: string | null) {
   const devig = s.devig === 'worst' ? 'worst-case devig' : `${s.devig} devig`
-  return [`${money(s.stake)} stake`, s.mode !== 'cash' && s.mode, devig, s.sports.join(', '), `next ${s.hours} h`]
+  return [`${money(s.stake)} stake`, promo, devig, s.sports.join(', '), `next ${s.hours} h`]
     .filter(Boolean)
     .join(' · ')
 }
@@ -80,7 +82,7 @@ function LegLine({ leg }: { leg: Leg }) {
   )
 }
 
-function BestSlips({ report, slipType, slipSize, onFilter }: Omit<Props, 'top' | 'label'>) {
+function BestSlips({ entry: report, slipType, slipSize, onFilter }: Omit<Props, 'top' | 'label' | 'report'>) {
   const sizes = [...new Set(report.slips.map((s) => s.size))].sort()
   const shown = report.slips.filter(
     (s) => (slipType === 'all' || s.type === slipType) && (slipSize === 'all' || s.size === slipSize),
@@ -140,10 +142,10 @@ function BestSlips({ report, slipType, slipSize, onFilter }: Omit<Props, 'top' |
 
 const bookPrice = (p: number) => (p * 100).toFixed(1)
 
-function TopLegs({ report, top }: { report: Report; top: number }) {
+function TopLegs({ entry: report, top }: { entry: PlatformReport; top: number }) {
   const legs = report.legs.slice(0, top)
   const ref = report.ref_slip
-  const refName = slipName({ type: ref.type === 'flex' ? 'flex' : 'power', size: ref.size })
+  const refName = ref && slipName(ref)
   // Clears as its edge figure reads: a "0.0%" is break-even, which clears; a leg with no edge doesn't.
   const clears = (l: Leg) => l.edge !== undefined && signOf(l.edge, 1, 100) >= 0
   const firstBelow = legs.findIndex((l) => !clears(l))
@@ -157,7 +159,7 @@ function TopLegs({ report, top }: { report: Report; top: number }) {
       ) : (
         <>
           <p className="muted small">
-            {report.legs.filter(clears).length} of {report.legs.length} legs clear the {refName} break-even ({pct(ref.break_even)})
+            {report.legs.filter(clears).length} of {report.legs.length} legs clear the {refName} break-even ({ref && pct(ref.break_even)})
           </p>
           <div className="table-wrap">
             <table className="legs-table">
@@ -193,7 +195,7 @@ function TopLegs({ report, top }: { report: Report; top: number }) {
                       {i === firstBelow && (
                         <tr className="below-row">
                           <td colSpan={8}>
-                            Below the {refName} break-even, {pct(ref.break_even)} per leg
+                            Below the {refName} break-even, {ref && pct(ref.break_even)} per leg
                           </td>
                         </tr>
                       )}
@@ -241,7 +243,7 @@ function TopLegs({ report, top }: { report: Report; top: number }) {
   )
 }
 
-function Unpriced({ report }: { report: Report }) {
+function Unpriced({ entry: report }: { entry: PlatformReport }) {
   const counts = Object.entries(report.unmatched).sort((a, b) => b[1] - a[1])
   const total = counts.reduce((n, [, c]) => n + c, 0)
   return (
@@ -288,7 +290,8 @@ function Age({ at }: { at: string }) {
   return <span className={minutes > STALE_MINUTES ? 'warn' : undefined}>{ago(minutes)}</span>
 }
 
-export function ReportView({ report, label, at, alert, top, slipType, slipSize, onFilter, stale, busy, opened }: Props) {
+export function ReportView({ report, entry, label, at, alert, top, slipType, slipSize, onFilter, stale, busy, opened }: Props) {
+  const warnings = [...entry.warnings, ...report.warnings]
   return (
     <div className="report" data-stale={stale ? '' : undefined} aria-busy={busy || undefined} data-opened={opened ? '' : undefined}>
       <div className="report-head">
@@ -305,7 +308,7 @@ export function ReportView({ report, label, at, alert, top, slipType, slipSize, 
               {' · '}
             </>
           )}
-          <span>{settingsLine(report.settings)}</span>
+          <span>{settingsLine(report.settings, entry.promo)}</span>
           {/* A failed alert is set on its own line below (index.css), so it never runs into the settings. */}
           {alert && (alert.sent ? <> · <AlertNote alert={alert} /></> : <AlertNote alert={alert} />)}
         </p>
@@ -313,16 +316,16 @@ export function ReportView({ report, label, at, alert, top, slipType, slipSize, 
           Download JSON
         </button>
       </div>
-      {report.warnings.length > 0 && (
+      {warnings.length > 0 && (
         <ul className="warnings">
-          {report.warnings.map((w) => (
+          {warnings.map((w) => (
             <li key={w}>{w}</li>
           ))}
         </ul>
       )}
-      <BestSlips report={report} slipType={slipType} slipSize={slipSize} onFilter={onFilter} />
-      <TopLegs report={report} top={top} />
-      <Unpriced report={report} />
+      <BestSlips entry={entry} slipType={slipType} slipSize={slipSize} onFilter={onFilter} />
+      <TopLegs entry={entry} top={top} />
+      <Unpriced entry={entry} />
       <p className="muted small">{report.timing.summary}</p>
     </div>
   )

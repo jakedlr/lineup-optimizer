@@ -44,7 +44,7 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
-from tests.test_cli import NOW, markets, pp_payload
+from tests.test_cli import NOW, markets, pp, pp_payload
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -67,16 +67,21 @@ def feed_down(reason="HTTP 503 from the partner feed"):
 def engine_app(tmp_path, collect=None, fetch_board=None):
     collect = collect or (lambda *a: (markets(), []))
     return TestClient(create_app(static_dir=tmp_path, data_dir=tmp_path / "data", root=ROOT,
-                                 collect=collect, now=lambda: NOW, fetch_board=fetch_board or feed()))
+                                 collect=collect, now=lambda: NOW, fetch_boards={"prizepicks": fetch_board or feed()}))
+
+
+def saved_board(client):
+    """What the app says of PrizePicks' saved board, or None."""
+    return client.get("/api/boards").json()["prizepicks"]
 
 
 def upload(client, payload=None, raw=None):
     body = raw if raw is not None else json.dumps(payload or pp_payload()).encode()
-    return client.put("/api/board", files={"file": ("projections.json", body, "application/json")})
+    return client.put("/api/boards/prizepicks", files={"file": ("projections.json", body, "application/json")})
 
 
 def test_no_board_yet_is_404(tmp_path):
-    assert engine_app(tmp_path).get("/api/board").status_code == 404
+    assert saved_board(engine_app(tmp_path)) is None
 
 
 def test_uploaded_board_persists_to_the_data_dir_and_reports_its_age(tmp_path):
@@ -87,10 +92,9 @@ def test_uploaded_board_persists_to_the_data_dir_and_reports_its_age(tmp_path):
     assert info["projections"] == len(pp_payload()["data"])
     saved = datetime.fromisoformat(info["saved_at"])
     assert saved.tzinfo is not None
-    assert json.loads((tmp_path / "data" / "board.json").read_text()) == pp_payload()
+    assert json.loads((tmp_path / "data" / "boards" / "prizepicks.json").read_text()) == pp_payload()
 
-    again = engine_app(tmp_path).get("/api/board")  # a fresh app sees the same volume
-    assert again.json() == info
+    assert saved_board(engine_app(tmp_path)) == info  # a fresh app sees the same volume
 
 
 def test_board_must_be_a_prizepicks_projections_feed(tmp_path):
@@ -99,7 +103,7 @@ def test_board_must_be_a_prizepicks_projections_feed(tmp_path):
         r = upload(client, raw=raw)
         assert r.status_code == 422, raw
         assert "PrizePicks" in r.json()["detail"]
-    assert client.get("/api/board").status_code == 404
+    assert saved_board(client) is None
 
 
 def test_run_without_a_board_or_a_feed_fails_asking_for_an_upload_with_the_reason(tmp_path):
@@ -117,9 +121,9 @@ def test_run_returns_the_report_with_defaults(tmp_path):
     report = r.json()
     assert report["settings"]["stake"] == 10.0
     assert report["settings"]["sports"] == ["NFL", "NBA", "NHL", "MLB"]
-    assert report["legs"] and report["slips"]
-    assert report["legs"][0]["matchup"]
-    assert sum(report["unmatched"].values()) > 0
+    assert pp(report)["legs"] and pp(report)["slips"]
+    assert pp(report)["legs"][0]["matchup"]
+    assert sum(pp(report)["unmatched"].values()) > 0
 
 
 def test_run_engine_errors_are_422_with_the_message(tmp_path):
@@ -133,26 +137,26 @@ def test_run_engine_errors_are_422_with_the_message(tmp_path):
 def test_a_failed_fetch_falls_back_to_the_saved_board_with_one_warning_saying_why_and_how_old(tmp_path):
     client = engine_app(tmp_path, fetch_board=feed_down())
     upload(client)
-    board = tmp_path / "data" / "board.json"
+    board = tmp_path / "data" / "boards" / "prizepicks.json"
     old = NOW.timestamp() - 45 * 60
     os.utime(board, (old, old))
     r = client.post("/api/run")
     assert r.status_code == 200
-    warnings = r.json()["warnings"]
+    warnings = pp(r.json())["warnings"]
     first = warnings[0]
     assert "partner feed" in first and "HTTP 503 from the partner feed" in first
     assert "saved board" in first and "uploaded 45 min ago" in first and "may have moved" in first
     assert not any("min ago" in w or "minutes" in w for w in warnings[1:]), "the board's age is warned about twice"
-    assert client.get("/api/board").json()["source"] == "uploaded"
+    assert saved_board(client)["source"] == "uploaded"
 
 
 def test_a_fallback_to_a_fresh_saved_board_still_says_the_fetch_failed(tmp_path):
     client = engine_app(tmp_path, fetch_board=feed_down())
     upload(client)
-    board = tmp_path / "data" / "board.json"
+    board = tmp_path / "data" / "boards" / "prizepicks.json"
     recent = NOW.timestamp() - 5 * 60
     os.utime(board, (recent, recent))
-    first = client.post("/api/run").json()["warnings"][0]
+    first = pp(client.post("/api/run").json())["warnings"][0]
     assert "partner feed" in first and "uploaded 5 min ago" in first
     assert "may have moved" not in first
 
@@ -162,21 +166,21 @@ def test_a_fallback_board_names_where_it_came_from(tmp_path):
 
     data = tmp_path / "data"
     fetched = TestClient(make(static_dir=tmp_path, data_dir=data, root=ROOT, collect=lambda *a: (markets(), []),
-                              now=lambda: NOW, fetch_board=feed()))
-    assert fetched.post("/api/board/fetch").status_code == 200
+                              now=lambda: NOW, fetch_boards={"prizepicks": feed()}))
+    assert fetched.post("/api/boards/prizepicks/fetch").status_code == 200
     down = engine_app(tmp_path, fetch_board=feed_down())
-    assert "fetched" in down.post("/api/run").json()["warnings"][0]
+    assert "fetched" in pp(down.post("/api/run").json())["warnings"][0]
 
 
 def test_every_run_fetches_a_fresh_board_and_saves_it(tmp_path):
     client = engine_app(tmp_path)
     r = client.post("/api/run")
-    assert r.status_code == 200 and r.json()["legs"]
-    info = client.get("/api/board").json()
+    assert r.status_code == 200 and pp(r.json())["legs"]
+    info = saved_board(client)
     assert info["source"] == "fetched"
     assert info["projections"] == len(pp_payload()["data"])
-    assert json.loads((tmp_path / "data" / "board.json").read_text()) == pp_payload()
-    assert not any("partner feed" in w for w in r.json()["warnings"])
+    assert json.loads((tmp_path / "data" / "boards" / "prizepicks.json").read_text()) == pp_payload()
+    assert not any("partner feed" in w for w in pp(r.json())["warnings"])
 
 
 def test_a_run_prices_the_fetched_board_over_an_uploaded_one(tmp_path):
@@ -185,10 +189,10 @@ def test_a_run_prices_the_fetched_board_over_an_uploaded_one(tmp_path):
     nba_only["data"] = [p for p in nba_only["data"]
                         if p["relationships"]["league"]["data"]["id"] == "7"]
     upload(client, nba_only)
-    assert client.get("/api/board").json()["source"] == "uploaded"
+    assert saved_board(client)["source"] == "uploaded"
     report = client.post("/api/run").json()
-    assert "NFL" in {l["sport"] for l in report["legs"]}
-    assert client.get("/api/board").json()["source"] == "fetched"
+    assert "NFL" in {l["sport"] for l in pp(report)["legs"]}
+    assert saved_board(client)["source"] == "fetched"
 
 
 def test_odds_file_replaces_live_books(tmp_path, monkeypatch):
@@ -212,9 +216,9 @@ def test_options_come_from_the_engine(tmp_path):
     opts = engine_app(tmp_path).get("/api/options").json()
     assert opts["sports"] == ["NFL", "NBA", "NHL", "MLB"]
     assert opts["devig"] == ["worst", "multiplicative", "additive", "power", "shin"]
-    assert opts["ref_slips"] == [f"{t}{n}" for t in ("power", "flex") for n in range(2, 7)]
+    assert opts["ref_slips"] == [f"{t}{n}" for t in ("power", "flex") for n in range(2, 9)]
     assert opts["defaults"] == {"sports": ["NFL", "NBA", "NHL", "MLB"], "hours": 24, "stake": 10.0,
-                                "devig": "worst", "ref_slip": None}
+                                "devig": "worst", "ref_slip": None, "platforms": ["prizepicks", "sleeper"]}
 
 
 def test_run_applies_settings(tmp_path):
@@ -230,9 +234,10 @@ def test_run_applies_settings(tmp_path):
     report = client.post("/api/run", json=body).json()
 
     assert seen == {"sports": ["NBA"], "hours": 12, "use_cache": False}
-    assert report["settings"] == {"sports": ["NBA"], "hours": 12, "stake": 20.0, "devig": "shin", "mode": "cash"}
-    assert report["ref_slip"]["type"] == "flex" and report["ref_slip"]["size"] == 6
-    assert {l["sport"] for l in report["legs"]} == {"NBA"}
+    assert report["settings"] == {"sports": ["NBA"], "hours": 12, "stake": 20.0, "devig": "shin",
+                                  "platforms": ["prizepicks"]}
+    assert pp(report)["ref_slip"]["type"] == "flex" and pp(report)["ref_slip"]["size"] == 6
+    assert {l["sport"] for l in pp(report)["legs"]} == {"NBA"}
 
 
 def test_run_accepts_worst_case_devig(tmp_path):
@@ -268,36 +273,36 @@ def test_run_rejects_bad_settings(tmp_path, body):
 
 # --- promotions --------------------------------------------------------------
 
-def ran(tmp_path, body):
+def ran(tmp_path, promo):
     client = engine_app(tmp_path)
     upload(client)
-    return client.post("/api/run", json=body)
+    return client.post("/api/run", json={"promos": {"prizepicks": promo}})
 
 
 def test_bonus_entry(tmp_path):
     report = ran(tmp_path, {"bonus": True}).json()
-    assert report["settings"]["mode"] == "bonus"
-    assert all(s["type"] == "power" for s in report["slips"])
+    assert pp(report)["promo"] == "bonus"
+    assert all(s["type"] == "power" for s in pp(report)["slips"])
 
 
 def test_boost(tmp_path):
     plain = ran(tmp_path, {"feed_promos": False}).json()
     boosted = ran(tmp_path, {"boost": 1.5}).json()
-    assert boosted["settings"]["mode"] == "boost 1.5x"
-    best = lambda r: max(s["ev"] for s in r["slips"] if s["type"] == "power" and s["size"] == 2)
+    assert pp(boosted)["promo"] == "boost 1.5x"
+    best = lambda r: max(s["ev"] for s in pp(r)["slips"] if s["type"] == "power" and s["size"] == 2)
     assert best(boosted) > best(plain)
 
 
 def test_feed_promos_can_be_turned_off(tmp_path):
-    assert any(l["promo_type"] == "taco" for l in ran(tmp_path, {}).json()["legs"])
-    assert not any(l["promo_type"] for l in ran(tmp_path, {"feed_promos": False}).json()["legs"])
+    assert any(l["promo_type"] == "taco" for l in pp(ran(tmp_path, {}).json())["legs"])
+    assert not any(l["promo_type"] for l in pp(ran(tmp_path, {"feed_promos": False}).json())["legs"])
 
 
 def test_promo_legs_are_priced(tmp_path):
     leg = {"sport": "NBA", "matchup": "CLE vs PHI", "player": "Joel Embiid",
            "stat_label": "Pts+Rebs+Asts", "side": "over", "line": 30.5}
     report = ran(tmp_path, {"promo_legs": [leg]}).json()
-    manual = [l for l in report["legs"] if l["promo_type"] == "manual"]
+    manual = [l for l in pp(report)["legs"] if l["promo_type"] == "manual"]
     assert len(manual) == 1 and manual[0]["line"] == 30.5 and manual[0]["side"] == "over"
 
 
@@ -328,17 +333,17 @@ def test_two_promos_at_once_are_422_naming_the_promos(tmp_path):
 
 def test_board_lines_list_priceable_lines_in_the_window(tmp_path):
     client = engine_app(tmp_path)
-    assert client.get("/api/board/lines").status_code == 409
+    assert client.get("/api/boards/prizepicks/lines").status_code == 409
     upload(client)
-    lines = client.get("/api/board/lines").json()
+    lines = client.get("/api/boards/prizepicks/lines").json()
     assert {"sport": "NFL", "matchup": "CHI vs NE", "player": "Drake Maye",
             "stat_label": "Pass Yards", "line": 249.5} in lines
     assert lines == sorted(lines, key=lambda l: (l["player"], l["stat_label"], l["line"]))
     assert len({tuple(l.values()) for l in lines}) == len(lines)
 
-    nba = client.get("/api/board/lines", params={"sports": "NBA", "hours": 24}).json()
+    nba = client.get("/api/boards/prizepicks/lines", params={"sports": "NBA", "hours": 24}).json()
     assert nba and {l["sport"] for l in nba} == {"NBA"}
-    assert client.get("/api/board/lines", params={"hours": 0.0001}).json() == []
+    assert client.get("/api/boards/prizepicks/lines", params={"hours": 0.0001}).json() == []
 
 
 # --- streamed progress -------------------------------------------------------
@@ -363,7 +368,7 @@ def test_run_streams_progress_then_the_report(tmp_path):
     assert progress[1]["done"] == 0 and progress[1]["total"] > 0
     assert progress[-1]["step"] == "Pricing lines and building slips"
     assert events[-1]["type"] == "report"
-    assert events[-1]["report"]["legs"]
+    assert pp(events[-1]["report"])["legs"]
 
 
 def test_streamed_engine_errors_end_the_stream(tmp_path):
@@ -391,7 +396,7 @@ def test_a_streamed_fallback_run_leads_its_warnings_with_the_failed_fetch(tmp_pa
     upload(client)
     _, events = stream(client)
     assert events[-1]["type"] == "report"
-    assert "partner feed" in events[-1]["report"]["warnings"][0]
+    assert "partner feed" in pp(events[-1]["report"])["warnings"][0]
 
 
 def test_a_streamed_run_announces_the_fetched_board_as_soon_as_it_is_saved(tmp_path):
@@ -400,7 +405,7 @@ def test_a_streamed_run_announces_the_fetched_board_as_soon_as_it_is_saved(tmp_p
     at = [i for i, e in enumerate(events) if e["type"] == "board"]
     assert len(at) == 1
     board = events[at[0]]["board"]
-    assert board == client.get("/api/board").json() and board["source"] == "fetched"
+    assert board == saved_board(client) and board["source"] == "fetched"
     # Straight after the board step: before any sportsbook request is planned.
     assert events[0]["type"] == "run"
     assert [e["step"] for e in events[1:at[0]]] == ["Fetching the PrizePicks board"]
@@ -421,9 +426,9 @@ def test_upload_primes_the_board_cache(tmp_path, monkeypatch):
     upload(client)
     real = json.loads
     parsed = []
-    monkeypatch.setattr("ppopt.web.json.loads", lambda s, *a, **k: parsed.append(len(s)) or real(s, *a, **k))
-    client.get("/api/board/lines")
-    board_size = (tmp_path / "data" / "board.json").stat().st_size
+    monkeypatch.setattr("ppopt.boards.json.loads", lambda s, *a, **k: parsed.append(len(s)) or real(s, *a, **k))
+    client.get("/api/boards/prizepicks/lines")
+    board_size = (tmp_path / "data" / "boards" / "prizepicks.json").stat().st_size
     assert board_size not in parsed, "the board was parsed again after upload"
 
 
@@ -469,7 +474,7 @@ def test_canned_odds_count_as_live(tmp_path, monkeypatch):
     f.write_text(json.dumps(rows))
     monkeypatch.setenv("PPOPT_ODDS_FILE", str(f))
     client = TestClient(create_app(static_dir=tmp_path, data_dir=tmp_path / "data", root=ROOT, now=lambda: NOW,
-                                   fetch_board=feed()))
+                                   fetch_boards={"prizepicks": feed()}))
     upload(client)
     assert client.post("/api/run").json()["live_requests"] >= 1
     assert client.post("/api/run").json()["live_requests"] >= 1  # canned odds are never a cached run
@@ -483,8 +488,8 @@ def test_concurrent_board_uploads_all_succeed(tmp_path):
     with ThreadPoolExecutor(8) as pool:
         codes = list(pool.map(lambda _: upload(client).status_code, range(40)))
     assert codes == [200] * 40
-    assert json.loads((tmp_path / "data" / "board.json").read_text())["data"]
-    assert not list((tmp_path / "data").glob("*.tmp"))
+    assert json.loads((tmp_path / "data" / "boards" / "prizepicks.json").read_text())["data"]
+    assert not list((tmp_path / "data").rglob("*.tmp"))
 
 
 # --- board from the partner feed (Sprint 8) ---------------------------------------
@@ -492,42 +497,42 @@ def test_concurrent_board_uploads_all_succeed(tmp_path):
 def test_an_uploaded_board_says_so(tmp_path):
     client = engine_app(tmp_path)
     assert upload(client).json()["source"] == "uploaded"
-    assert client.get("/api/board").json()["source"] == "uploaded"
+    assert saved_board(client)["source"] == "uploaded"
 
 
 def test_a_board_saved_before_sources_were_recorded_reads_as_uploaded(tmp_path):
     client = engine_app(tmp_path)
     upload(client)
-    meta = tmp_path / "data" / "board.meta.json"
+    meta = tmp_path / "data" / "boards" / "prizepicks.meta.json"
     meta.write_text(json.dumps({"projections": 11, "filename": "projections.json"}))
-    assert client.get("/api/board").json()["source"] == "uploaded"
+    assert saved_board(client)["source"] == "uploaded"
 
 
 def test_fetching_the_board_now_saves_it_and_returns_its_info(tmp_path):
     client = engine_app(tmp_path)
-    r = client.post("/api/board/fetch")
+    r = client.post("/api/boards/prizepicks/fetch")
     assert r.status_code == 200
     info = r.json()
     assert info["source"] == "fetched" and info["projections"] == len(pp_payload()["data"])
     assert datetime.fromisoformat(info["saved_at"]).tzinfo is not None
-    assert client.get("/api/board").json() == info
-    assert client.get("/api/board/lines").json(), "the fetched board feeds the promo-leg picker"
+    assert saved_board(client) == info
+    assert client.get("/api/boards/prizepicks/lines").json(), "the fetched board feeds the promo-leg picker"
 
 
 def test_a_failed_fetch_now_is_502_with_the_reason_and_keeps_the_saved_board(tmp_path):
     client = engine_app(tmp_path, fetch_board=feed_down())
     before = upload(client).json()
-    r = client.post("/api/board/fetch")
+    r = client.post("/api/boards/prizepicks/fetch")
     assert r.status_code == 502
     assert "partner feed" in r.json()["detail"] and "HTTP 503 from the partner feed" in r.json()["detail"]
-    assert client.get("/api/board").json() == before
+    assert saved_board(client) == before
 
 
 def test_a_fetch_that_answers_with_something_other_than_a_feed_is_a_failure(tmp_path):
     client = engine_app(tmp_path, fetch_board=lambda progress=None: b'{"hello": 1}')
-    r = client.post("/api/board/fetch")
+    r = client.post("/api/boards/prizepicks/fetch")
     assert r.status_code == 502 and "projections feed" in r.json()["detail"]
-    assert client.get("/api/board").status_code == 404
+    assert saved_board(client) is None
 
 
 def test_fetches_runs_and_uploads_never_write_the_board_at_once(tmp_path):
@@ -548,14 +553,14 @@ def test_fetches_runs_and_uploads_never_write_the_board_at_once(tmp_path):
         return json.dumps(pp_payload()).encode()
 
     client = engine_app(tmp_path, fetch_board=slow_feed)
-    calls = [lambda: client.post("/api/board/fetch"), lambda: client.post("/api/run"), lambda: upload(client)] * 6
+    calls = [lambda: client.post("/api/boards/prizepicks/fetch"), lambda: client.post("/api/run"), lambda: upload(client)] * 6
     with ThreadPoolExecutor(8) as pool:
         codes = [r.status_code for r in pool.map(lambda call: call(), calls)]
     runs = codes[1::3]
     assert 200 in runs and set(runs) <= {200, 409}, "one run at a time: the others are refused"
     assert codes[0::3] + codes[2::3] == [200] * 12
     assert state["peak"] == 1
-    assert not list((tmp_path / "data").glob("*.tmp"))
+    assert not list((tmp_path / "data").rglob("*.tmp"))
 
 
 def test_the_run_saves_its_board_into_the_cache(tmp_path, monkeypatch):
@@ -563,40 +568,40 @@ def test_the_run_saves_its_board_into_the_cache(tmp_path, monkeypatch):
     client.post("/api/run")
     real = json.loads
     parsed = []
-    monkeypatch.setattr("ppopt.web.json.loads", lambda s, *a, **k: parsed.append(len(s)) or real(s, *a, **k))
-    client.get("/api/board/lines")
-    board_size = (tmp_path / "data" / "board.json").stat().st_size
+    monkeypatch.setattr("ppopt.boards.json.loads", lambda s, *a, **k: parsed.append(len(s)) or real(s, *a, **k))
+    client.get("/api/boards/prizepicks/lines")
+    board_size = (tmp_path / "data" / "boards" / "prizepicks.json").stat().st_size
     assert board_size not in parsed, "the fetched board was parsed again"
 
 
-def test_board_file_env_stands_in_for_the_partner_feed(tmp_path, monkeypatch):
-    feed_file = tmp_path / "feed" / "projections.json"
-    monkeypatch.setenv("PPOPT_BOARD_FILE", str(feed_file))
+def test_board_folder_env_stands_in_for_the_partner_feed(tmp_path, monkeypatch):
+    feed_file = tmp_path / "feed" / "prizepicks.json"
+    monkeypatch.setenv("PPOPT_BOARD_DIR", str(feed_file.parent))
     client = TestClient(create_app(static_dir=tmp_path, data_dir=tmp_path / "data", root=ROOT,
                                    collect=lambda *a: (markets(), []), now=lambda: NOW))
 
-    missing = client.post("/api/board/fetch")
+    missing = client.post("/api/boards/prizepicks/fetch")
     assert missing.status_code == 502 and str(feed_file) in missing.json()["detail"]
 
     feed_file.parent.mkdir()
     feed_file.write_text("<html>blocked</html>")
-    bad = client.post("/api/board/fetch")
+    bad = client.post("/api/boards/prizepicks/fetch")
     assert bad.status_code == 502 and "projections feed" in bad.json()["detail"]
 
     feed_file.write_text(json.dumps(pp_payload()))
-    assert client.post("/api/board/fetch").json()["source"] == "fetched"
+    assert client.post("/api/boards/prizepicks/fetch").json()["source"] == "fetched"
     assert client.post("/api/run").status_code == 200
 
 
 def test_the_default_fetch_goes_to_the_partner_feed(tmp_path, monkeypatch):
-    from ppopt import web
+    from ppopt.sources.platforms import ADAPTERS
 
-    monkeypatch.delenv("PPOPT_BOARD_FILE", raising=False)
+    monkeypatch.delenv("PPOPT_BOARD_DIR", raising=False)
     seen = []
     raw = json.dumps(pp_payload()).encode()
-    monkeypatch.setattr(web.prizepicks, "fetch_raw", lambda http: seen.append(http) or raw)
+    monkeypatch.setattr(ADAPTERS["prizepicks"], "fetch_raw", lambda http: seen.append(http) or raw)
     client = TestClient(create_app(static_dir=tmp_path, data_dir=tmp_path / "data", root=ROOT, now=lambda: NOW))
-    assert client.post("/api/board/fetch").status_code == 200
+    assert client.post("/api/boards/prizepicks/fetch").status_code == 200
     assert len(seen) == 1 and seen[0].progress is None, "the board fetch must not count as a sportsbook request"
 
 
@@ -605,21 +610,22 @@ def test_a_network_error_on_the_default_fetch_is_a_fetch_failure(tmp_path, monke
 
     from ppopt import web
 
-    monkeypatch.delenv("PPOPT_BOARD_FILE", raising=False)
+    monkeypatch.delenv("PPOPT_BOARD_DIR", raising=False)
 
     def broken(url):
         raise ConnectionError("connection reset by peer")
 
     monkeypatch.setattr(web, "Http", functools.partial(web.Http, fetch=broken, sleep=lambda s: None))
     client = TestClient(create_app(static_dir=tmp_path, data_dir=tmp_path / "data", root=ROOT, now=lambda: NOW))
-    r = client.post("/api/board/fetch")
+    r = client.post("/api/boards/prizepicks/fetch")
     assert r.status_code == 502 and "connection reset by peer" in r.json()["detail"]
 
 
 def test_options_name_the_app_feed_for_saving_a_board_by_hand(tmp_path):
     from ppopt.sources import prizepicks
 
-    assert engine_app(tmp_path).get("/api/options").json()["board_app_url"] == prizepicks.APP_URL
+    assert {p["id"]: p["app_url"] for p in engine_app(tmp_path).get("/api/options").json()["platforms"]} == {
+        "prizepicks": prizepicks.APP_URL, "sleeper": None}
 
 
 # --- Sprint 8 review fixes (server) ----------------------------------------------
@@ -629,7 +635,7 @@ def test_options_name_the_app_feed_for_saving_a_board_by_hand(tmp_path):
     (60, "1 h ago"), (150, "2 h ago"), (1439, "23 h ago"), (1440, "1 d ago"), (4400, "3 d ago"), (-5, "just now"),
 ])
 def test_the_board_age_reads_as_the_page_says_it(minutes, words):
-    from ppopt.web import ago
+    from ppopt.boards import ago
 
     assert ago(minutes) == words  # web/src/format.ts ago()
 
@@ -637,20 +643,20 @@ def test_the_board_age_reads_as_the_page_says_it(minutes, words):
 def test_a_fetched_board_is_saved_byte_for_byte(tmp_path):
     raw = json.dumps(pp_payload(), indent=1).encode()  # not how json.dumps would write it back
     client = engine_app(tmp_path, fetch_board=lambda progress=None: raw)
-    assert client.post("/api/board/fetch").status_code == 200
-    assert (tmp_path / "data" / "board.json").read_bytes() == raw
+    assert client.post("/api/boards/prizepicks/fetch").status_code == 200
+    assert (tmp_path / "data" / "boards" / "prizepicks.json").read_bytes() == raw
     client.post("/api/run", json={"no_cache": True})
-    assert (tmp_path / "data" / "board.json").read_bytes() == raw
+    assert (tmp_path / "data" / "boards" / "prizepicks.json").read_bytes() == raw
 
 
 def test_the_board_file_stand_in_is_saved_byte_for_byte(tmp_path, monkeypatch):
-    feed_file = tmp_path / "projections.json"
+    feed_file = tmp_path / "prizepicks.json"
     feed_file.write_bytes(raw := json.dumps(pp_payload(), indent=2).encode())
-    monkeypatch.setenv("PPOPT_BOARD_FILE", str(feed_file))
+    monkeypatch.setenv("PPOPT_BOARD_DIR", str(feed_file.parent))
     client = TestClient(create_app(static_dir=tmp_path, data_dir=tmp_path / "data", root=ROOT,
                                    collect=lambda *a: (markets(), []), now=lambda: NOW))
-    assert client.post("/api/board/fetch").status_code == 200
-    assert (tmp_path / "data" / "board.json").read_bytes() == raw
+    assert client.post("/api/boards/prizepicks/fetch").status_code == 200
+    assert (tmp_path / "data" / "boards" / "prizepicks.json").read_bytes() == raw
 
 
 class Clock:
@@ -674,7 +680,7 @@ def feed_app(tmp_path, monkeypatch, respond, clock=None, sleep=lambda s: None):
 
     from ppopt import web
 
-    monkeypatch.delenv("PPOPT_BOARD_FILE", raising=False)
+    monkeypatch.delenv("PPOPT_BOARD_DIR", raising=False)
     calls = []
 
     def network(url):
@@ -693,7 +699,7 @@ def test_board_requests_are_paced_across_runs(tmp_path, monkeypatch):
     clock = Clock()
     client, calls = feed_app(tmp_path, monkeypatch, lambda n: (200, {}), clock)
     for _ in range(3):
-        assert client.post("/api/run", json={"no_cache": True}).json()["warnings"] == []
+        assert pp(client.post("/api/run", json={"no_cache": True}).json())["warnings"] == []
     assert len(calls) == 3
     assert len(clock.slept) == 2 and all(1 <= s <= 2 for s in clock.slept), "one at a time, 1-2 s apart"
 
@@ -704,16 +710,16 @@ def test_a_pushed_back_board_request_is_retried_after_the_wait_it_asks_for(tmp_p
     client, calls = feed_app(tmp_path, monkeypatch,
                              lambda n: (status, {"Retry-After": "3"}) if n == 1 else (200, {}), clock)
     r = client.post("/api/run")
-    assert r.json()["warnings"] == [], "no fallback: the retry fetched the board"
+    assert pp(r.json())["warnings"] == [], "no fallback: the retry fetched the board"
     assert len(calls) == 2 and clock.slept[0] >= (3 if status == 429 else 1)
-    assert client.get("/api/board").json()["source"] == "fetched"
+    assert saved_board(client)["source"] == "fetched"
     assert r.json()["timing"]["books"] == {}, "the board request is not a sportsbook in the run's timing"
 
 
 def test_a_board_request_asked_to_wait_too_long_falls_back_saying_so(tmp_path, monkeypatch):
     client, calls = feed_app(tmp_path, monkeypatch, lambda n: (429, {"Retry-After": "120"}))
     upload(client)
-    first = client.post("/api/run").json()["warnings"][0]
+    first = pp(client.post("/api/run").json())["warnings"][0]
     assert "rate-limited" in first and "asked to wait 120s" in first and len(calls) == 1
 
 
@@ -730,35 +736,35 @@ def counting_feed():
 
 def age_board(tmp_path, seconds):
     """Make the saved board `seconds` old, as the app's clock (NOW) sees it."""
-    board = tmp_path / "data" / "board.json"
+    board = tmp_path / "data" / "boards" / "prizepicks.json"
     os.utime(board, (NOW.timestamp() - seconds, NOW.timestamp() - seconds))
 
 
 def test_a_fetched_board_is_reused_for_as_long_as_the_odds_cache_keeps_a_response(tmp_path):
-    from ppopt import web
+    from ppopt import boards
     from ppopt.sources.http import REUSE_SECONDS, Http
 
-    assert web.REUSE_SECONDS is REUSE_SECONDS and Http(tmp_path).ttl == REUSE_SECONDS == 60
+    assert boards.REUSE_SECONDS is REUSE_SECONDS and Http(tmp_path).ttl == REUSE_SECONDS == 60
 
 
 @pytest.mark.parametrize("age, fetched_again", [(55, False), (65, True), (-30, True)])
 def test_a_run_within_a_minute_of_a_fetch_prices_that_board_without_fetching_again(tmp_path, age, fetched_again):
     fetch, calls = counting_feed()
     client = engine_app(tmp_path, fetch_board=fetch)
-    client.post("/api/board/fetch")
+    client.post("/api/boards/prizepicks/fetch")
     age_board(tmp_path, age)  # -30: saved "in the future" (the clock moved back), so its age can't be trusted
     r = client.post("/api/run")
-    assert r.status_code == 200 and r.json()["warnings"] == []
+    assert r.status_code == 200 and pp(r.json())["warnings"] == []
     assert len(calls) == (2 if fetched_again else 1)
-    assert client.get("/api/board").json()["source"] == "fetched"
+    assert saved_board(client)["source"] == "fetched"
 
 
 def test_fresh_odds_fetch_the_board_even_within_the_minute(tmp_path):
     fetch, calls = counting_feed()
     client = engine_app(tmp_path, fetch_board=fetch)
-    client.post("/api/board/fetch")
+    client.post("/api/boards/prizepicks/fetch")
     age_board(tmp_path, 5)
-    assert client.post("/api/run", json={"no_cache": True}).json()["warnings"] == []
+    assert pp(client.post("/api/run", json={"no_cache": True}).json())["warnings"] == []
     assert len(calls) == 2
 
 
@@ -768,16 +774,16 @@ def test_an_uploaded_board_never_stands_in_for_a_fetch(tmp_path):
     upload(client)
     age_board(tmp_path, 5)
     client.post("/api/run")
-    assert len(calls) == 1 and client.get("/api/board").json()["source"] == "fetched"
+    assert len(calls) == 1 and saved_board(client)["source"] == "fetched"
 
 
 def test_fetching_now_within_the_minute_returns_the_board_just_fetched(tmp_path):
     fetch, calls = counting_feed()
     client = engine_app(tmp_path, fetch_board=fetch)
-    client.post("/api/board/fetch")
+    client.post("/api/boards/prizepicks/fetch")
     age_board(tmp_path, 30)
-    before = client.get("/api/board").json()
-    r = client.post("/api/board/fetch")
+    before = saved_board(client)
+    r = client.post("/api/boards/prizepicks/fetch")
     assert r.status_code == 200 and r.json() == before and len(calls) == 1
 
 
@@ -786,14 +792,14 @@ def test_a_streamed_run_announces_the_board_it_reuses(tmp_path):
     after a fetch."""
     fetch, calls = counting_feed()
     client = engine_app(tmp_path, fetch_board=fetch)
-    client.post("/api/board/fetch")
+    client.post("/api/boards/prizepicks/fetch")
     age_board(tmp_path, 10)
     _, events = stream(client)
     at = [i for i, e in enumerate(events) if e["type"] == "board"]
-    assert len(at) == 1 and events[at[0]]["board"] == client.get("/api/board").json()
+    assert len(at) == 1 and events[at[0]]["board"] == saved_board(client)
     assert events[0]["type"] == "run"
     assert [e["step"] for e in events[1:at[0]]] == ["Fetching the PrizePicks board"]
-    assert events[-1]["type"] == "report" and events[-1]["report"]["warnings"] == [] and len(calls) == 1
+    assert events[-1]["type"] == "report" and pp(events[-1]["report"])["warnings"] == [] and len(calls) == 1
 
 
 def run_watched_by(client, monkeypatch, progress) -> dict:
@@ -832,7 +838,7 @@ def test_a_run_whose_client_left_while_it_waited_for_the_board_never_asks_for_on
         return json.dumps(pp_payload()).encode()
 
     client = engine_app(tmp_path, fetch_board=feed_)
-    page = threading.Thread(target=lambda: client.post("/api/board/fetch"))
+    page = threading.Thread(target=lambda: client.post("/api/boards/prizepicks/fetch"))
     page.start()
     while not calls:
         time.sleep(0.005)
@@ -859,7 +865,7 @@ def test_a_run_whose_client_left_during_its_board_request_saves_nothing(tmp_path
     client = engine_app(tmp_path, fetch_board=feed_)
     outcome = run_watched_by(client, monkeypatch, progress)
     assert outcome["cancelled"] and outcome["announced"] == []
-    assert client.get("/api/board").status_code == 404
+    assert saved_board(client) is None
 
 
 def test_a_run_whose_client_left_stops_waiting_out_the_partner_feeds_retry_after(tmp_path, monkeypatch):
@@ -888,4 +894,4 @@ def test_the_next_run_fetches_the_board_after_a_cancelled_one(tmp_path, monkeypa
     cancelled.cancel()
     assert run_watched_by(client, monkeypatch, cancelled)["cancelled"]
     outcome = run_watched_by(client, monkeypatch, Progress(lambda e: None))
-    assert outcome["report"]["warnings"] == [] and len(calls) == 1
+    assert pp(outcome["report"])["warnings"] == [] and len(calls) == 1

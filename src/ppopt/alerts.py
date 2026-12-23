@@ -79,6 +79,13 @@ def leg_line(n: int, leg: dict) -> str:
     return text + f" · {leg['promo_type']}" if leg["promo_type"] else text  # feed promos are named, "promo" at least
 
 
+def alert_legs(report: dict) -> list[dict]:
+    """The legs an alert is about: one platform's, as only they make a slip. PrizePicks' when the run priced it, else
+    the first platform's that has any."""
+    entries = sorted(report["platforms"], key=lambda e: e["id"] != "prizepicks")
+    return next((e["legs"] for e in entries if e["legs"]), [])
+
+
 def compose(outcome: dict, tiers: dict, previous: dict, at: datetime) -> tuple[Alert, dict]:
     """The alert for an auto run's recorded `outcome` ("report" or "error", and "switched_off"), and each tier's
     qualifying legs to remember for the next one. `tiers` is {"medium"|"high": {enabled, edge, legs}}, `previous`
@@ -97,7 +104,7 @@ def compose(outcome: dict, tiers: dict, previous: dict, at: datetime) -> tuple[A
             return Alert(4, f"AUTO RUNS OFF · board fetch failed · {time}", outcome["error"]), dict(previous)
         return Alert(QUIET, f"{time} · run failed", outcome["error"]), dict(previous)
 
-    legs = outcome["report"]["legs"]
+    legs = alert_legs(outcome["report"])
     sets = {}
     for name, _ in TIERS:
         tier = tiers[name]

@@ -1,7 +1,7 @@
-# Overlay for the e2e suite: canned sportsbook odds instead of live FanDuel/DraftKings, and a canned PrizePicks
-# partner feed, so runs are deterministic and work from anywhere. Used by `make e2e` as a separate project on port 8001.
-# The feed is whatever web/e2e/.feed/projections.json holds when the app fetches: specs write or remove it from the
-# host (no file is a failed fetch). The folder is mounted, not the file, so a spec replacing the file is seen.
+# Overlay for the e2e suite: canned sportsbook odds instead of live FanDuel/DraftKings, and canned platform
+# boards, so runs are deterministic and work from anywhere. Used by `make e2e` as a separate project on port 8001.
+# A platform's board is whatever web/e2e/.feed/<platform>.json holds when the app fetches: specs write or remove it
+# from the host (no file is a failed fetch). The folder is mounted, not the file, so a spec replacing the file is seen.
 # PPOPT_E2E enables POST /api/auto/run-now, so a spec can start an auto run without waiting for a quarter mark, and
 # POST /api/alerts/forget, so each spec's first alert isn't taken for a repeat of the last spec's.
 # `ntfy` stands in for an ntfy server (web/e2e/fake-ntfy.py): the app reaches it as http://ntfy, specs on the host
@@ -10,7 +10,7 @@ services:
   app:
     environment:
       PPOPT_ODDS_FILE: /fixtures/markets.json
-      PPOPT_BOARD_FILE: /feed/projections.json
+      PPOPT_BOARD_DIR: /feed
       PPOPT_E2E: "1"
     volumes:
       - ./tests/fixtures:/fixtures:ro

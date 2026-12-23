@@ -21,7 +21,9 @@ NAMES_KEPT = 24 * 3600  # seconds; a league's names run to megabytes and hardly 
 
 # {the feed's league: ours}: the leagues whose lines and multipliers matched the app (EXPANSION.md §3).
 LEAGUES = {"nba": "NBA", "nhl": "NHL"}
-LEFT_OUT = {"NFL": "its public NFL feed doesn't match the app"}  # leagues left out on purpose, and why
+LEFT_OUT = {"NFL": "its public NFL feed doesn't match the app", "MLB": "its lines haven't been checked against the app"}
+FEED = "Sleeper's public feed"
+APP_URL = None  # its board is put together from several answers, so there's no page to save by hand
 
 # What a saved board keeps of each market and option; the rest is mostly players' recent results.
 MARKET = ("sport", "subject_id", "game_id", "wager_type", "status", "updated_at")
@@ -79,6 +81,11 @@ def fetch(http: Http) -> dict:
         names = _get(http, PLAYERS.format(league=league), dict, kept=NAMES_KEPT)
         players[league] = {i: _name(names[i]) for i in sorted(ids & names.keys())}
     return {"lines": lines, "games": games, "players": players}
+
+
+def fetch_raw(http: Http) -> bytes:
+    """The fresh board as it is saved. Raises FetchError."""
+    return json.dumps(fetch(http)).encode()
 
 
 def _abbreviation(team) -> str:

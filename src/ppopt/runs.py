@@ -89,7 +89,7 @@ class Busy(Exception):
 class Run:
     """One run in flight: its id, who started it and when, its progress, and every event it sends, fanned out to whoever
     is watching. A page that starts watching late first hears where the run is now (its latest progress, and the
-    board it announced, if it has), then everything after, as the run's starter does."""
+    boards it has announced), then everything after, as the run's starter does."""
 
     def __init__(self, id: str, started_by: str, started_at: datetime):
         self.id, self.started_by, self.started_at = id, started_by, started_at
@@ -98,7 +98,7 @@ class Run:
         self._lock = threading.Lock()  # guards everything below; taken inside the progress lock, never around it
         self._watchers: list[queue.SimpleQueue] = []
         self._progress: dict | None = None  # the latest progress event
-        self._board: dict | None = None  # the board event, once the run has announced its board
+        self._boards: dict[str, dict] = {}  # {platform: its board event}, as the run announces them
         self._final: dict | None = None  # the report or error it ended with
 
     @property
@@ -117,7 +117,7 @@ class Run:
             if event["type"] == "progress":
                 self._progress = event
             elif event["type"] == "board":
-                self._board = event
+                self._boards[event["platform"]] = event
             for q in self._watchers:
                 q.put(event)
 
@@ -142,7 +142,7 @@ class Run:
 
     def _snapshot(self) -> list[dict]:
         events = [self._progress or {"type": "progress", "done": 0, "total": 0, "step": ""}]
-        return events + [e for e in (self._board, self._final) if e is not None]
+        return events + [*self._boards.values()] + ([self._final] if self._final is not None else [])
 
     def watch(self, snapshot: bool = True, cancel_on_close: bool = False) -> Iterator[dict]:
         """Which run this is (its `head`), then its events from now on, ending with its report or error; with

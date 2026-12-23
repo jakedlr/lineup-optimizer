@@ -28,7 +28,8 @@ def leg(player, game, edge, prob=0.557, side="under", line=1.5, stat="sog", stat
 
 def ran(*legs) -> dict:
     return {"id": "r1", "started_by": "auto", "started_at": "2026-10-22T19:15:00+00:00",
-            "finished_at": "2026-10-22T19:15:20+00:00", "report": {"legs": list(legs)}, "switched_off": False}
+            "finished_at": "2026-10-22T19:15:20+00:00", 
+            "report": {"platforms": [{"id": "prizepicks", "legs": list(legs)}]}, "switched_off": False}
 
 
 def compose(outcome, tiers=None, previous=None):

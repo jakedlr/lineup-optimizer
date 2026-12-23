@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ApiError,
   fetchBoard,
-  getBoard,
+  getBoards,
   getLatest,
   message,
   putAuto,
@@ -92,6 +92,9 @@ const heldFor = (run: RunHead) =>
 /** What the page says of its own run when the server stopped it after this page's stream to it dropped. */
 const STOPPED = 'the run was stopped: this page lost its connection to it'
 
+/** The platform the page shows, until its overview lists them all. */
+const SHOWN = 'prizepicks'
+
 function App() {
   const [board, setBoard] = useState<BoardInfo | null | undefined>(undefined)
   const [uploading, setUploading] = useState(false)
@@ -112,7 +115,7 @@ function App() {
   const { options, settings, change, sync: syncSettings, loadError, saveError, savedAt } = useRunSettings()
   const alerts = useAlertSettings()
   const [noCache, setNoCache] = useState(false)
-  const [promotion, setPromotion] = useState<Promotion>(NO_PROMOTION)
+  const [promotion, setPromotion] = useState<Promotion>(NO_PROMOTION) // PrizePicks', the one platform with promos
   const [progress, setProgress] = useState<Shown | null>(null)
   const [auto, setAuto] = useState<AutoState | null>(null)
   const [autoError, setAutoError] = useState<string | null>(null)
@@ -147,8 +150,8 @@ function App() {
   }, [])
 
   const refreshBoard = () =>
-    getBoard()
-      .then(setBoard)
+    getBoards()
+      .then((saved) => setBoard(saved[SHOWN]))
       .catch(() => {})
 
   const onStatus = useRef<StatusHandler>(() => {})
@@ -190,7 +193,7 @@ function App() {
       watched = h
       begin({ own: own && h.id === run.id, run: h }) // a run that began since the look is someone else's
     }
-    watchRun({ onRun, onProgress: (p) => setProgress((prev) => advance(prev, p)), onBoard: setBoard }, ctrl.signal)
+    watchRun({ onRun, onProgress: (p) => setProgress((prev) => advance(prev, p)), onBoard: (p, b) => p === SHOWN && setBoard(b) }, ctrl.signal)
       .then((next) => {
         if (ctrl.signal.aborted) return
         if (next) end(watched, { report: next })
@@ -270,7 +273,7 @@ function App() {
     const fetchNow = async () => {
       setFetching(true)
       try {
-        const fresh = await fetchBoard()
+        const fresh = await fetchBoard(SHOWN)
         if (live) setBoard(fresh)
       } catch (e) {
         if (live) setFetchError(message(e))
@@ -278,7 +281,8 @@ function App() {
         if (live) setFetching(false)
       }
     }
-    getBoard()
+    getBoards()
+      .then((all) => all[SHOWN])
       .catch(() => null)
       .then((saved) => {
         if (!live) return
@@ -290,7 +294,7 @@ function App() {
     }
   }, [])
 
-  const asked = settings ? toRun(settings, noCache, promotion) : null
+  const asked = settings ? toRun(settings, noCache, { [SHOWN]: promotion }) : null
   const problem = asked && isProblem(asked) ? asked : null
   const request = asked && !isProblem(asked) ? asked : null
   const held = going && !going.own && going.run ? heldFor(going.run) : null
@@ -303,7 +307,7 @@ function App() {
     setError(null)
     setFailure(null)
     try {
-      setBoard(await putBoard(file))
+      setBoard(await putBoard(SHOWN, file))
       setFetchError(null) // the upload is the fallback for it
       setReport(null) // a report from the old board no longer matches
       setPromotion((p) => ({ ...p, legs: [] })) // promo legs were picked from the old board
@@ -329,7 +333,7 @@ function App() {
       setNoCache(false) // fresh odds are for the run asked for, and the server has it now
     }
     try {
-      const next = await runReport(request, { onRun, onProgress: (p) => setProgress((prev) => advance(prev, p)), onBoard: setBoard })
+      const next = await runReport(request, { onRun, onProgress: (p) => setProgress((prev) => advance(prev, p)), onBoard: (p, b) => p === SHOWN && setBoard(b) })
       end(named, { report: next })
     } catch (e) {
       if (named && e instanceof RunFailed) end(named, { error: e.message, stopped: e.stopped })
@@ -395,7 +399,7 @@ function App() {
         fetchError={fetchError}
         uploading={uploading}
         locked={fetching || uploading || !!going}
-        appUrl={options?.board_app_url ?? null}
+        appUrl={options?.platforms.find((p) => p.id === SHOWN)?.app_url ?? null}
         onFile={upload}
       />
 
@@ -414,6 +418,7 @@ function App() {
       )}
       {options && settings ? (
         <PromoPanel
+          platform={SHOWN}
           promotion={promotion}
           onChange={setPromotion}
           sports={settings.sports}
@@ -501,6 +506,7 @@ function App() {
         <ReportView
           key={report.id ?? report.at}
           report={report.report}
+          entry={report.report.platforms[0]}
           label={runLabel(report.by, report.at, stale)}
           at={report.at}
           stale={stale}

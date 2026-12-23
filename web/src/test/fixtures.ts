@@ -1,4 +1,4 @@
-import type { AlertOutcome, AlertsPatch, AlertsView, Leg, Options, Report } from '../api'
+import type { AlertOutcome, AlertsPatch, AlertsView, BoardInfo, Leg, Options, PlatformReport, Report } from '../api'
 
 export function leg(over: Partial<Leg> = {}): Leg {
   return {
@@ -11,6 +11,7 @@ export function leg(over: Partial<Leg> = {}): Leg {
     stat: 'pass_yards',
     stat_label: 'Pass Yards',
     prob: 0.623,
+    multiplier: 1,
     books: { draftkings: 0.62, fanduel: 0.626 },
     disagreement: 0.006,
     promo_type: '',
@@ -35,18 +36,32 @@ const embiid = leg({
   promo_type: 'taco',
 })
 
-export const report: Report = {
-  settings: { sports: ['NFL', 'NBA', 'NHL', 'MLB'], hours: 24, stake: 10, devig: 'multiplicative', mode: 'cash' },
-  ref_slip: { type: 'power', size: 2, break_even: 0.5735 },
+/** PrizePicks' part of `report`. */
+export const entry: PlatformReport = {
+  id: 'prizepicks',
+  name: 'PrizePicks',
+  status: 'ok',
+  reason: '',
+  estimated: false,
+  board: { saved_at: '2026-11-14T11:58:00+00:00', projections: 11, source: 'fetched' },
+  promo: null,
+  left_out: {},
+  ref_slip: { type: 'power', name: 'Power', size: 2, break_even: 0.5735 },
   legs: [maye, embiid],
   slips: [
-    { type: 'power', size: 2, ev: 1.23, ev_pct: 0.123, legs: [maye, embiid] },
-    { type: 'flex', size: 2, ev: -0.4, ev_pct: -0.04, legs: [maye, embiid] },
+    { type: 'power', name: 'Power', size: 2, ev: 1.23, ev_pct: 0.123, legs: [maye, embiid] },
+    { type: 'flex', name: 'Flex', size: 2, ev: -0.4, ev_pct: -0.04, legs: [maye, embiid] },
   ],
   unmatched: { 'no book line': 7, 'unmapped stat': 2 },
   unmatched_lines: [
     { sport: 'NFL', player: 'Rome Odunze', stat: 'Receiving Yards', line: 48.5, reason: 'no book line' },
   ],
+  warnings: [],
+}
+
+export const report: Report = {
+  settings: { sports: ['NFL', 'NBA', 'NHL', 'MLB'], hours: 24, stake: 10, devig: 'multiplicative', platforms: ['prizepicks'] },
+  platforms: [entry],
   warnings: ['fanduel unavailable: HTTP 403'],
   live_requests: 14,
   timing: {
@@ -58,6 +73,12 @@ export const report: Report = {
     summary: 'Run took 31.2s: DraftKings 14 live requests in 30.1s, FanDuel from the odds cache (as the engine words it)',
   },
 }
+
+/** `report` with PrizePicks' part changed. */
+export const reportWith = (over: Partial<PlatformReport>): Report => ({ ...report, platforms: [{ ...entry, ...over }] })
+
+/** GET /api/boards when only PrizePicks has a board (or none does). */
+export const savedBoards = (prizepicks: BoardInfo | null) => Response.json({ prizepicks, sleeper: null })
 
 type Route = (init?: RequestInit) => Response | Promise<Response>
 
@@ -76,8 +97,24 @@ export const options: Options = {
   sports: ['NFL', 'NBA', 'NHL', 'MLB'],
   devig: ['worst', 'multiplicative', 'additive', 'power', 'shin'],
   ref_slips: ['power2', 'power3', 'power4', 'power5', 'power6', 'flex2', 'flex3', 'flex4', 'flex5', 'flex6'],
-  defaults: { sports: ['NFL', 'NBA', 'NHL', 'MLB'], hours: 24, stake: 10, devig: 'worst', ref_slip: null },
-  board_app_url: 'https://api.prizepicks.com/projections?per_page=1000&single_stat=true&game_mode=pickem',
+  defaults: {
+    platforms: ['prizepicks'],
+    sports: ['NFL', 'NBA', 'NHL', 'MLB'],
+    hours: 24,
+    stake: 10,
+    devig: 'worst',
+    ref_slip: null,
+  },
+  platforms: [
+    {
+      id: 'prizepicks',
+      name: 'PrizePicks',
+      slip_names: { power: 'Power', flex: 'Flex' },
+      promos: true,
+      app_url: 'https://api.prizepicks.com/projections?per_page=1000&single_stat=true&game_mode=pickem',
+    },
+    { id: 'sleeper', name: 'Sleeper', slip_names: { power: 'Max', flex: 'Flex' }, promos: false, app_url: null },
+  ],
 }
 
 /** An ISO time for today at this local clock time, so a label reads the same in any time zone. */

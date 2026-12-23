@@ -1,21 +1,27 @@
 """The platforms the engine can price: each one's entry in platforms.json, joined to the adapter that reads its board.
 
 An adapter is a module in this package with:
-  fetch(http) -> dict | list                          the raw board, or FetchError
+  FEED                                    what its board is read from, in words
+  APP_URL                                 where to save a board by hand for uploading, or None if it can't be
+  LEFT_OUT                                {league: why its lines aren't read}
+  fetch_raw(http) -> bytes                the board, or FetchError
+  read_feed(raw) -> payload               the board parsed and checked, or FetchError
+  count(payload) -> int                   how many lines or projections it holds
   parse(payload, cfg, sports, now, hours) -> (lines, promos)   PlatformLines and feed PromoLegs in the window
 It knows nothing of pricing, payouts or other platforms.
 """
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
 
 from ..matching import config_file
-from . import prizepicks
+from ..payouts import FixedTable, PerPick, load_fixed_table, load_per_pick
+from . import prizepicks, sleeper
 
-ADAPTERS = {"prizepicks": prizepicks}
-PAYOUT_MODELS = ("fixed_table",)
+ADAPTERS = {"prizepicks": prizepicks, "sleeper": sleeper}
+PAYOUT_MODELS = {"fixed_table": load_fixed_table, "per_pick": load_per_pick}
 _REQUIRED = ("name", "payout_model", "payouts")
 
 
@@ -26,6 +32,15 @@ class Platform:
     payout_model: str
     payouts: str  # the payout table's file name, overridable from config/ like any other
     adapter: ModuleType
+    slip_names: dict[str, str] = field(default_factory=dict)  # {"power" | "flex": the platform's own name for it}
+    promos: bool = False  # whether a run can price promos on it
+
+    def payout_model_at(self, root: str | Path, file: str | Path | None = None) -> FixedTable | PerPick:
+        """Its payout model, from its payouts file (or `file` instead)."""
+        return PAYOUT_MODELS[self.payout_model](file or config_file(root, self.payouts))
+
+    def slip_name(self, slip_type: str) -> str:
+        return self.slip_names.get(slip_type, slip_type.title())
 
 
 def load_platforms(root: str | Path) -> dict[str, Platform]:
@@ -53,7 +68,8 @@ def load_platforms(root: str | Path) -> dict[str, Platform]:
             raise ValueError(f"platforms.json: {pid}'s payouts file {entry['payouts']} doesn't exist")
         if pid not in ADAPTERS:
             raise ValueError(f"platforms.json: {pid} has no board reader")
-        platforms[pid] = Platform(pid, *(entry[f] for f in _REQUIRED), adapter=ADAPTERS[pid])
+        platforms[pid] = Platform(pid, *(entry[f] for f in _REQUIRED), adapter=ADAPTERS[pid],
+                                  slip_names=entry.get("slip_names", {}), promos=entry.get("promos") is True)
     if "prizepicks" not in platforms:
         raise ValueError("platforms.json: no entry for prizepicks")
     return platforms

@@ -1,6 +1,6 @@
 {
-  "_note": "Sleeper's payouts, slip type -> picks -> size of combination -> weight. The entry is spread over every combination of that size, and each one made only of hits pays its multipliers' product: a slip pays weight x (sum of those products) / (number of combinations), added over the sizes. Read off the app on 2026-12-23 (EXPANSION.md, section 3). 'caps' is the most a slip type pays, times the stake, as seen on a $10 entry.",
-  "max": {
+  "_note": "Sleeper's payouts, slip type -> picks -> size of combination -> weight. 'power' is what the app calls Max. The entry is spread over every combination of that size, and each one made only of hits pays its multipliers' product: a slip pays weight x (sum of those products) / (number of combinations), added over the sizes. Read off the app on 2026-12-23 (EXPANSION.md, section 3). 'caps' is the most a slip type pays, times the stake, as seen on a $10 entry.",
+  "power": {
     "2": {"2": 1.0},
     "3": {"3": 1.08},
     "4": {"4": 1.04},
@@ -17,5 +17,5 @@
     "7": {"5": 0.577, "7": 0.624},
     "8": {"6": 0.625, "8": 0.6455}
   },
-  "caps": {"max": 1000, "flex": 600}
+  "caps": {"power": 1000, "flex": 600}
 }

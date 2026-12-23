@@ -1,0 +1,214 @@
+"""One run over several platforms: the odds asked for once, and each platform succeeding or failing alone."""
+
+import json
+from datetime import datetime, timezone
+
+import pytest
+
+from ppopt import cli
+from ppopt.models import BookMarket
+from tests.test_cli import ROOT, markets as pp_markets, pp_payload
+from tests.test_cli import NOW as PP_NOW
+
+NOW = PP_NOW
+START = int(datetime(2026, 10, 22, 23, 0, tzinfo=timezone.utc).timestamp() * 1000)
+DET_ATL, BOS_NYK = frozenset({"DET", "ATL"}), frozenset({"BOS", "NYK"})
+
+
+def sleeper_payload():
+    """Three players in two NBA games starting four hours after NOW, and an unmapped stat."""
+    def market(player, game, wager, value, over, under):
+        option = {"status": "active", "game_status": "pre_game", "line_type": "normal", "outcome_value": value,
+                  "subject_team": "DET"}
+        return {"sport": "nba", "subject_id": player, "game_id": game, "wager_type": wager, "status": "active",
+                "options": [{**option, "outcome": side, "payout_multiplier": m}
+                            for side, m in (("over", over), ("under", under)) if m]}
+
+    return {
+        "lines": [market("1", "g1", "points", 16.5, "2.30", "1.63"), market("2", "g1", "rebounds", 7.5, "1.78", "1.78"),
+                  market("3", "g2", "points", 20.5, "1.90", "1.68"), market("3", "g2", "double_double", 0.5, "4.90", None)],
+        "games": {"g1": {"status": "pre_game", "start_time": START, "teams": ["DET", "ATL"]},
+                  "g2": {"status": "pre_game", "start_time": START, "teams": ["BOS", "NYK"]}},
+        "players": {"nba": {"1": "Dee Troit", "2": "At Lanta", "3": "Bo Ston"}},
+    }
+
+
+def sleeper_markets():
+    return [
+        BookMarket("draftkings", "NBA", DET_ATL, "Dee Troit", "points", 16.5, 127.27, -127.27),  # over 44%
+        BookMarket("draftkings", "NBA", DET_ATL, "At Lanta", "rebounds", 7.5, -110, -110),
+        BookMarket("fanduel", "NBA", BOS_NYK, "Bo Ston", "points", 20.5, -110, -110),
+    ]
+
+
+def price(boards, argv=(), collect=None, now=NOW):
+    args = cli.parse_args(["--platform", "prizepicks", "--platform", "sleeper", *argv])
+    return cli.report_for(args, ROOT, boards, http=None, now=now,
+                          collect=collect or (lambda *a: ([*pp_markets(), *sleeper_markets()], [])))
+
+
+def boards(**changed):
+    return {"prizepicks": cli.Board(pp_payload()), "sleeper": cli.Board(sleeper_payload()), **changed}
+
+
+def entry(report, platform):
+    [found] = [p for p in report["platforms"] if p["id"] == platform]
+    return found
+
+
+def test_one_run_prices_every_platform_and_asks_for_odds_once():
+    asked = []
+
+    def collect(http, cfg, books, sports, now, hours, needs):
+        asked.append(needs)
+        return [*pp_markets(), *sleeper_markets()], []
+
+    report = price(boards(), collect=collect)
+    assert [(p["id"], p["name"], p["status"]) for p in report["platforms"]] == [
+        ("prizepicks", "PrizePicks", "ok"), ("sleeper", "Sleeper", "ok")]
+    [needs] = asked
+    assert needs[("NBA", DET_ATL)] == {"points", "rebounds"} and needs[("NBA", BOS_NYK)] == {"points"}
+    assert any(sport == "NFL" for sport, _ in needs)
+    assert report["settings"]["platforms"] == ["prizepicks", "sleeper"]
+
+
+def test_a_sleeper_leg_shows_what_it_pays_and_its_edge_over_its_own_break_even():
+    sleeper = entry(price(boards(), ["--ref-slip", "power3"]), "sleeper")
+    [leg] = [l for l in sleeper["legs"] if l["player"] == "Dee Troit"]
+    assert (leg["side"], leg["multiplier"]) == ("over", 2.30)
+    # A 3-pick Max pays 1.08 over the product, so a pick must be worth 0.9747: 42.4% at 2.30.
+    assert leg["edge"] == pytest.approx(0.44 - 0.4238, abs=1e-3)
+    assert sleeper["ref_slip"]["name"] == "Max" and sleeper["ref_slip"]["type"] == "power"
+
+
+def test_sleepers_slips_use_its_own_names_and_payouts():
+    [slip] = entry(price(boards()), "sleeper")["slips"]  # two games: only a 2-pick fits
+    assert (slip["type"], slip["name"], slip["size"]) == ("power", "Max", 2)
+    assert {l["player"] for l in slip["legs"]} == {"Dee Troit", "Bo Ston"}
+    assert slip["ev"] == pytest.approx(10 * (0.44 * 2.30 * 0.5 * 1.90 - 1), abs=0.01)
+
+
+def test_a_failed_sleeper_board_leaves_prizepicks_entry_untouched():
+    alone = entry(price(boards()), "prizepicks")
+    report = price(boards(sleeper=cli.Board(failed="couldn't fetch the board: HTTP 503")))
+    assert entry(report, "prizepicks") == alone
+    failed = entry(report, "sleeper")
+    assert (failed["status"], failed["reason"]) == ("failed", "couldn't fetch the board: HTTP 503")
+    assert failed["legs"] == failed["slips"] == [] and failed["ref_slip"] is None
+
+
+def test_a_failed_prizepicks_board_leaves_sleepers_entry_untouched():
+    alone = entry(price(boards()), "sleeper")
+    report = price(boards(prizepicks=cli.Board(failed="HTTP 503")))
+    assert entry(report, "sleeper") == alone and entry(report, "prizepicks")["status"] == "failed"
+
+
+def test_a_board_that_cannot_be_read_fails_alone():
+    broken = sleeper_payload()
+    del broken["lines"][0]["options"]
+    report = price(boards(sleeper=cli.Board(broken)))
+    assert entry(report, "prizepicks")["status"] == "ok"
+    assert entry(report, "sleeper")["status"] == "failed" and "couldn't be read" in entry(report, "sleeper")["reason"]
+
+
+def test_a_run_fails_when_every_platform_did_saying_why_for_each():
+    failing = {"prizepicks": cli.Board(failed="HTTP 503"), "sleeper": cli.Board(failed="HTTP 500")}
+    with pytest.raises(cli.UserError, match="PrizePicks: HTTP 503.*Sleeper: HTTP 500"):
+        price(failing)
+
+
+def test_a_platform_with_no_games_in_the_window_has_nothing_priced():
+    empty = {**sleeper_payload(), "games": {g: {**game, "start_time": START + 90 * 3_600_000}
+                                            for g, game in sleeper_payload()["games"].items()}}
+    report = price(boards(sleeper=cli.Board(empty)))
+    assert entry(report, "sleeper")["status"] == "nothing_priced"
+    assert "no Sleeper games start in the next 24 hours in NBA, NHL" in entry(report, "sleeper")["reason"]
+
+
+def test_a_platform_none_of_whose_lines_match_a_sportsbook_has_nothing_priced():
+    report = price(boards(), collect=lambda *a: (pp_markets(), []))
+    sleeper = entry(report, "sleeper")
+    assert sleeper["status"] == "nothing_priced" and "none of its 4 lines" in sleeper["reason"]
+    assert sleeper["unmatched"] == {"no book market": 3, "unmapped stat": 1}
+
+
+def test_leagues_sleeper_is_not_read_for_are_named_with_the_reason():
+    report = price(boards())
+    assert set(entry(report, "sleeper")["left_out"]) == {"NFL", "MLB"}
+    assert "doesn't match the app" in entry(report, "sleeper")["left_out"]["NFL"]
+    assert entry(report, "prizepicks")["left_out"] == {}
+    assert entry(price(boards(), ["--sports", "NBA"]), "sleeper")["left_out"] == {}
+
+
+def test_a_boards_own_warnings_stay_with_its_platform():
+    report = price(boards(sleeper=cli.Board(sleeper_payload(), warnings=["used the saved board"])),
+                   collect=lambda *a: ([*pp_markets(), *sleeper_markets()], ["fanduel unavailable"]))
+    assert entry(report, "sleeper")["warnings"] == ["used the saved board"]
+    assert report["warnings"] == ["fanduel unavailable"]
+
+
+def test_a_reference_slip_only_one_platform_offers_leaves_the_other_its_own():
+    report = price(boards(), ["--ref-slip", "power7"])
+    assert entry(report, "sleeper")["ref_slip"]["size"] == 7
+    own = entry(price(boards()), "prizepicks")["ref_slip"]
+    assert entry(report, "prizepicks")["ref_slip"] == own
+
+
+def test_a_reference_slip_no_platform_in_the_run_offers_is_an_error():
+    args = cli.parse_args(["--ref-slip", "power7"])
+    with pytest.raises(cli.UserError, match="power7"):
+        cli.report_for(args, ROOT, {"prizepicks": cli.Board(pp_payload())}, None, NOW, collect=lambda *a: (pp_markets(), []))
+
+
+# --- the command line ---------------------------------------------------------------------------
+
+def test_prizepicks_alone_is_the_default():
+    assert cli.parse_args([]).platforms == ["prizepicks"]
+    assert cli.parse_args(["--platform", "sleeper"]).platforms == ["sleeper"]
+
+
+@pytest.fixture
+def saved(tmp_path, monkeypatch):
+    monkeypatch.setattr(cli, "collect_markets", lambda *a, **k: ([*pp_markets(), *sleeper_markets()], []))
+    monkeypatch.setattr(cli, "utcnow", lambda: NOW)
+    (tmp_path / "pp.json").write_text(json.dumps(pp_payload()))
+    (tmp_path / "sleeper.json").write_text(json.dumps(sleeper_payload()))
+    return tmp_path
+
+
+def test_saved_boards_are_named_by_platform(saved, capsys):
+    assert cli.main(["--platform", "prizepicks", "--platform", "sleeper", "--pp-file", str(saved / "pp.json"),
+                     "--board", f"sleeper={saved / 'sleeper.json'}"], root=ROOT) == 0
+    out = capsys.readouterr().out
+    assert out.index("PRIZEPICKS") < out.index("Drake Maye") < out.index("SLEEPER") < out.index("Dee Troit")
+    assert "Max 2: EV" in out and "2.30x" in out
+    assert "NFL left out: its public NFL feed doesn't match the app" in out
+
+
+def test_one_failing_platform_is_reported_beside_the_other(saved, capsys, monkeypatch):
+    from ppopt.sources.http import FetchError
+
+    def refused(http):
+        raise FetchError("refused: HTTP 403")
+
+    monkeypatch.setattr(cli.sleeper, "fetch_raw", refused)
+    assert cli.main(["--platform", "prizepicks", "--platform", "sleeper", "--pp-file", str(saved / "pp.json")],
+                    root=ROOT) == 0
+    out = capsys.readouterr().out
+    assert "Drake Maye" in out and "refused: HTTP 403" in out
+
+
+@pytest.mark.parametrize("argv, problem", [
+    (["--platform", "prizepicks", "--platform", "sleeper", "--boost", "1.4"], "one platform"),
+    (["--platform", "sleeper", "--bonus"], "promos aren't priced on Sleeper yet"),
+    (["--board", "sleeper=x.json"], "--platform sleeper"),
+    (["--board", "nonsense"], "PLATFORM=PATH"),
+    (["--platform", "nosuch"], "nosuch"),
+    (["--platform", "sleeper", "--board", "sleeper=missing.json"], "missing.json not found"),
+])
+def test_unusable_platform_options_say_what_is_wrong(argv, problem, capsys):
+    try:
+        assert cli.main(argv, root=ROOT) == 2
+    except SystemExit as e:
+        assert e.code == 2
+    assert problem in capsys.readouterr().err

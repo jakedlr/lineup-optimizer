@@ -3,13 +3,13 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { dayClock } from './format'
-import { controlledRun, fakeServer, head, localTime, options, report, routes, runInfo } from './test/fixtures'
+import { controlledRun, fakeServer, head, localTime, options, report, routes, runInfo, savedBoards } from './test/fixtures'
 import { POLL_MS } from './useServerStatus'
 
 // Sprint 11, group C: the controls, panels and chrome say what they're doing, and why they're held, where it happens.
 
-const board = () => Response.json({ saved_at: new Date().toISOString(), projections: 11, source: 'fetched' })
-const LINES = 'GET /api/board/lines?sports=NFL%2CNBA%2CNHL%2CMLB&hours=24'
+const board = () => savedBoards({ saved_at: new Date().toISOString(), projections: 11, source: 'fetched' })
+const LINES = 'GET /api/boards/prizepicks/lines?sports=NFL%2CNBA%2CNHL%2CMLB&hours=24'
 const boardLines = [{ sport: 'NFL', matchup: 'CHI vs NE', player: 'Drake Maye', stat_label: 'Pass Yards', line: 249.5 }]
 let server: ReturnType<typeof fakeServer>
 
@@ -18,7 +18,7 @@ function stub(table: Parameters<typeof routes>[0] = {}) {
     routes({
       ...server.routes,
       'GET /api/options': () => Response.json(options),
-      'GET /api/board': board,
+      'GET /api/boards': board,
       [LINES]: () => Response.json(boardLines),
       'POST /api/run': () => Response.json(report),
       ...table,
@@ -242,8 +242,8 @@ describe('Board card', () => {
 
   it('asks plainly, opened, when there is no board and the fetch failed', async () => {
     stub({
-      'GET /api/board': () => Response.json({ detail: 'no board yet' }, { status: 404 }),
-      'POST /api/board/fetch': () => Response.json({ detail: 'HTTP 503 from partner-api' }, { status: 502 }),
+      'GET /api/boards': () => savedBoards(null),
+      'POST /api/boards/prizepicks/fetch': () => Response.json({ detail: 'HTTP 503 from partner-api' }, { status: 502 }),
     })
     render(<App />)
     const loud = await screen.findByText('Board fetch failing? Upload one instead')

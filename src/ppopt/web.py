@@ -2,13 +2,13 @@
 
 Paths come from the environment so the same code runs from a checkout and from the Docker image:
   PPOPT_ROOT      folder holding the engine's config JSON (payouts.json, books.json, ...)
-  PPOPT_DATA      writable folder for the saved board, the odds cache, the run settings, whether auto runs are on,
+  PPOPT_DATA      writable folder for the saved boards, the odds cache, the run settings, whether auto runs are on,
                   the latest run, the alert settings and what the last alert's tiers were met with
   PPOPT_WEB_DIST  built SPA
   PPOPT_ODDS_FILE optional JSON list of book markets used instead of live FanDuel/DraftKings
                   (offline runs and the e2e suite)
-  PPOPT_BOARD_FILE optional projections JSON read instead of PrizePicks' partner feed, at each fetch
-                  (the e2e suite: a missing or broken file is a failed fetch)
+  PPOPT_BOARD_DIR optional folder of boards read instead of the platforms' feeds, at each fetch: one
+                  <platform>.json each (the e2e suite: a missing or broken file is that platform's failed fetch)
   PPOPT_E2E       "1" enables POST /api/auto/run-now, which starts an auto run without waiting for a quarter mark,
                   and POST /api/alerts/forget, which forgets what the last alert was sent for
                   (the e2e suite)
@@ -19,6 +19,7 @@ import logging
 import os
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -30,20 +31,18 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
 from . import alerts, cli
 from .alerts import AlertSettings, AlertsPatch, TopicCheck
-from .matching import Config, config_file, game_id, matchup_label
+from .boards import BoardStore, move_old_board
+from .matching import Config, game_id, matchup_label
 from .models import BookMarket, changes_some
 from .pricing import PRICING_METHODS
-from .payouts import load_payouts
-from .progress import Progress
-from .runs import Busy, Runner, Scheduler, next_mark, read_json, read_saved, write_aside, write_json
-from .sources import prizepicks
-from .sources.http import REUSE_SECONDS, FetchError, Http
+from .progress import Progress, raise_first_error
+from .runs import Busy, Runner, Scheduler, next_mark, read_json, read_saved, write_json
+from .sources.http import FetchError, Http
+from .sources.platforms import ADAPTERS, Platform
 
 log = logging.getLogger(__name__)
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_STATIC = REPO / "web" / "dist"
-BOARD = "board.json"
-BOARD_META = "board.meta.json"
 SETTINGS = "settings.json"
 AUTO = "auto.json"
 LATEST = "latest.json"
@@ -61,30 +60,51 @@ def ndjson(events):
 
 
 class BoardFetchFailed(Exception):
-    """A run that may not fall back on the saved board (an auto run) couldn't fetch one; says why."""
+    """No platform's board could be fetched, for a run that may not fall back on saved ones (an auto run); says why."""
 
 
-def board_from_file(path: Path):
-    """A board fetcher that reads a projections file instead of the partner feed, fresh at each fetch."""
+def board_from_folder(folder: Path, platform: str):
+    """A board fetcher that reads `<platform>.json` in a folder instead of the platform's feed, fresh at each fetch."""
 
     def fetch(progress=None) -> bytes:
+        path = Path(folder) / f"{platform}.json"
         try:
-            return Path(path).read_bytes()
+            return path.read_bytes()
         except OSError as e:
             raise FetchError(f"no board file at {path} ({e.strerror or e})") from e
 
     return fetch
 
 
-def ago(minutes: float) -> str:
-    """How long ago, in the page's words (web/src/format.ts `ago`): "just now", "45 min ago", "2 h ago", "3 d ago"."""
-    m = max(0, int(minutes // 1))
-    if m < 1:
-        return "just now"
-    if m < 60:
-        return f"{m} min ago"
-    hours = m // 60
-    return f"{hours} h ago" if hours < 24 else f"{hours // 24} d ago"
+def no_feed(progress=None) -> bytes:
+    raise FetchError("no feed stands in for it")
+
+
+def report_by_platform(report: dict) -> dict:
+    """A report from before there were platforms, as a PrizePicks-only one; any other as it is."""
+    if "platforms" in report:
+        return report
+    settings = dict(report["settings"])
+    mode = settings.pop("mode", "cash")
+    own = ("ref_slip", "legs", "slips", "unmatched", "unmatched_lines")
+    legs = report["legs"]
+    names = {"power": "Power", "flex": "Flex"}
+
+    def paying(rows):
+        return [{"multiplier": 1.0, **row} for row in rows]
+
+    entry = {
+        "id": "prizepicks", "name": "PrizePicks", "status": "ok" if legs else "nothing_priced",
+        "reason": "" if legs else "none of its lines matched a sportsbook line", "estimated": False, "board": None,
+        "promo": None if mode == "cash" else mode, "left_out": {},
+        **{k: report[k] for k in own},
+        "legs": paying(legs),
+        "slips": [{**s, "name": names[s["type"]], "legs": paying(s["legs"])} for s in report["slips"]],
+        "ref_slip": {**report["ref_slip"], "name": names[report["ref_slip"]["type"]]},
+        "warnings": report["warnings"],
+    }
+    rest = {k: v for k, v in report.items() if k not in own}
+    return {**rest, "settings": {**settings, "platforms": ["prizepicks"]}, "platforms": [entry], "warnings": []}
 
 
 def markets_from_file(path: Path):
@@ -121,7 +141,9 @@ Sports = Annotated[list[Literal[tuple(cli.SPORTS)]], Field(min_length=1)]
 Stake = Annotated[float, Field(gt=0)]
 Hours = Annotated[float, Field(gt=0)]
 Devig = Literal[PRICING_METHODS]
-RefSlip = Annotated[str, Field(pattern=r"^(power|flex)[2-6]$")]
+RefSlip = Annotated[str, Field(pattern=r"^(power|flex)[2-8]$")]
+PlatformId = Literal[tuple(ADAPTERS)]
+Platforms = Annotated[list[PlatformId], Field(min_length=1)]
 
 
 class SavedSettings(BaseModel):
@@ -135,6 +157,7 @@ class SavedSettings(BaseModel):
     hours: Hours
     devig: Devig
     ref_slip: RefSlip | None = None
+    platforms: Platforms | None = None  # None (saved before there were several): every platform
 
 
 class SettingsPatch(BaseModel):
@@ -148,6 +171,7 @@ class SettingsPatch(BaseModel):
     hours: Hours | None = None
     devig: Devig | None = None
     ref_slip: RefSlip | None = None
+    platforms: Platforms | None = None
 
     @model_validator(mode="after")
     def some_settings(self):
@@ -163,18 +187,11 @@ class AutoSwitch(BaseModel):
     enabled: StrictBool
 
 
-class RunSettings(BaseModel):
-    """What the web app may change about a run. Anything left out takes the CLI default."""
+class Promo(BaseModel):
+    """One platform's promo for a run: at most one kind, as on the CLI."""
 
     model_config = ConfigDict(extra="forbid")
 
-    sports: Sports | None = None
-    stake: Stake | None = None
-    hours: Hours | None = None
-    devig: Devig | None = None
-    ref_slip: RefSlip | None = None
-    no_cache: bool = False
-    # Promotions: at most one kind per run, as on the CLI.
     bonus: bool = False
     boost: float | None = Field(None, gt=1)
     promo_legs: list[PromoLegIn] = []
@@ -182,29 +199,51 @@ class RunSettings(BaseModel):
 
     @model_validator(mode="after")
     def one_promotion(self):
-        if sum([self.bonus, self.boost is not None, bool(self.promo_legs)]) > 1:
+        if self.kinds > 1:
             raise ValueError("use only one promo per run: bonus entry, boost or promo legs")
         return self
 
+    @property
+    def kinds(self) -> int:
+        return sum([self.bonus, self.boost is not None, bool(self.promo_legs)])
+
+
+class RunSettings(BaseModel):
+    """What the web app may change about a run. Anything left out takes the CLI default."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    platforms: Platforms | None = None
+    sports: Sports | None = None
+    stake: Stake | None = None
+    hours: Hours | None = None
+    devig: Devig | None = None
+    ref_slip: RefSlip | None = None
+    no_cache: bool = False
+    promos: dict[PlatformId, Promo] = {}
+
     def apply(self, args):
-        for name in ("sports", "stake", "hours", "devig"):
+        for name in ("platforms", "sports", "stake", "hours", "devig"):
             if (value := getattr(self, name)) is not None:
                 setattr(args, name, value)
         if self.ref_slip:
             args.ref_slip = (self.ref_slip[:-1], int(self.ref_slip[-1]))
         args.no_cache = self.no_cache
-        args.bonus = self.bonus
-        args.boost = self.boost
-        args.promo_legs = [leg.cli_values() for leg in self.promo_legs]
-        args.no_promos = not self.feed_promos
+        # Only PrizePicks' promos can be priced so far (`promos` in platforms.json), so the engine takes one.
+        promo = self.promos.get("prizepicks", Promo())
+        args.bonus = promo.bonus
+        args.boost = promo.boost
+        args.promo_legs = [leg.cli_values() for leg in promo.promo_legs]
+        args.no_promos = not promo.feed_promos
         return args
 
 
-def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None, fetch_board=None,
+def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None, fetch_boards=None,
                clock=time.time, schedule=True, on_auto_run_end=None, e2e=None, ntfy_http=None) -> FastAPI:
-    """`collect` stands in for the sportsbooks and `fetch_board(progress)` for PrizePicks' partner feed: it returns
-    the board's raw bytes, unchecked, or raises FetchError. `progress` is the run's (None outside a run), there only
-    so a run whose client has gone stops waiting; it is never ticked.
+    """`collect` stands in for the sportsbooks and `fetch_boards` ({platform: fetch(progress)}) for the platforms'
+    feeds: each returns the board's raw bytes, unchecked, or raises FetchError; a platform left out of it can't be
+    fetched. `progress` is the run's (None outside a run), there only so a run whose client has gone stops waiting;
+    it is never ticked.
 
     Auto runs: `clock` is the schedule's wall clock (epoch seconds), whose thread runs while the app is up (its
     lifespan) unless `schedule` is False; tests drive `app.state.scheduler.tick(epoch)` instead.
@@ -220,17 +259,24 @@ def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None
     root = Path(root or os.environ.get("PPOPT_ROOT") or cli.ROOT)
     if collect is None and os.environ.get("PPOPT_ODDS_FILE"):
         collect = markets_from_file(os.environ["PPOPT_ODDS_FILE"])
-    if fetch_board is None and os.environ.get("PPOPT_BOARD_FILE"):
-        fetch_board = board_from_file(os.environ["PPOPT_BOARD_FILE"])
-    if fetch_board is None:
-        # One Http for every board request the app makes, so they're paced across runs, not just within one (and a
-        # push-back holds the next run's request too). No run progress: the board isn't a sportsbook request.
-        # Board requests are made under write_lock, so one run at a time uses it, as stops_with needs.
+    move_old_board(data_dir)
+
+    def feed_of(platform: Platform):
+        if fetch_boards is not None:
+            return fetch_boards.get(platform.id, no_feed)
+        if os.environ.get("PPOPT_BOARD_DIR"):
+            return board_from_folder(os.environ["PPOPT_BOARD_DIR"], platform.id)
+        # One Http per platform for every board request the app makes, so they're paced across runs, not just within
+        # one (and a push-back holds the next run's request too). No run progress: a board isn't a sportsbook request.
+        # A store asks for one board at a time, so one run at a time uses it, as stops_with needs.
         board_http = Http(data_dir / "cache")
 
-        def fetch_board(progress=None) -> bytes:
+        def fetch(progress=None) -> bytes:
             with board_http.stops_with(progress):
-                return prizepicks.fetch_raw(board_http)
+                return platform.adapter.fetch_raw(board_http)
+
+        return fetch
+
     now = now or cli.utcnow
     ntfy_http = ntfy_http or alerts.urllib_transport
     e2e = os.environ.get("PPOPT_E2E") == "1" if e2e is None else e2e
@@ -246,113 +292,50 @@ def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None
             if (going := runner.current) is not None:
                 going.cancel("the app shut down")
 
-    board_path, meta_path = data_dir / BOARD, data_dir / BOARD_META
-    app = FastAPI(title="PrizePicks EV Optimizer", lifespan=lifespan)
-    cache: dict = {}  # {"board": (mtime_ns, payload)}, swapped whole so a reader never sees half of it
-    cache_lock = threading.Lock()
-    # Held by whatever writes the board (an upload, a fetch, a run's fetch) from start to finish, so two writers
-    # can't interleave. Always taken before cache_lock, never inside it.
-    write_lock = threading.Lock()
+    app = FastAPI(title="Lineup EV Optimizer", lifespan=lifespan)
+    stores: dict[str, BoardStore] = {}
+    stores_lock = threading.Lock()
 
-    def load_board() -> dict:
-        """The saved board, parsed once per upload (real boards run to tens of MB)."""
-        if not board_path.is_file():
-            raise HTTPException(409, "no board yet: fetch or upload one")
-        with cache_lock:
-            mtime = board_path.stat().st_mtime_ns
-            cached = cache.get("board")
-            if cached is None or cached[0] != mtime:
-                cached = cache["board"] = (mtime, json.loads(board_path.read_text()))
-            return cached[1]
+    def platforms() -> dict[str, Platform]:
+        try:
+            return cli.platforms_at(root)
+        except cli.UserError as e:  # a config/platforms.json that can't be used
+            raise HTTPException(500, str(e)) from e
 
-    def board_info() -> dict | None:
-        if not board_path.is_file() or not meta_path.is_file():
-            return None
-        with cache_lock:  # a save rewrites the meta and swaps the board under this lock
-            meta = json.loads(meta_path.read_text())
-            saved = datetime.fromtimestamp(board_path.stat().st_mtime, timezone.utc)
-        # Boards saved before the source was recorded were all uploads.
-        return {"saved_at": saved.isoformat(), "projections": meta["projections"],
-                "source": meta.get("source", "uploaded")}
+    def store_for(platform: Platform) -> BoardStore:
+        """The platform's board store, made on first use (so a bad config/platforms.json doesn't stop the app)."""
+        with stores_lock:
+            if platform.id not in stores:
+                stores[platform.id] = BoardStore(platform, data_dir, feed_of(platform), now)
+            return stores[platform.id]
 
-    def save_board(raw: bytes, payload: dict, source: str, filename: str | None = None) -> None:
-        """Make this the board. Call under write_lock."""
-        # Written aside, then swapped in with its meta: a reader never sees half a board or a mismatched meta.
-        tmp = write_aside(board_path, raw)
-        with cache_lock:
-            meta_path.write_text(json.dumps({"projections": len(payload["data"]), "source": source,
-                                             "filename": filename}))
-            tmp.replace(board_path)
-            cache["board"] = (board_path.stat().st_mtime_ns, payload)
-
-    def fetch_and_save(progress: Progress | None = None) -> dict:
-        """A fresh board from the partner feed, saved as the board. Call under write_lock. Raises FetchError, or
-        RunCancelled once the run's client has gone: the download in flight can't be stopped, but nothing after it
-        holds the board for a run nobody is watching."""
-        raw = fetch_board(progress)
-        if progress is not None:
-            progress.check()
-        payload = prizepicks.read_feed(raw)
-        save_board(raw, payload, "fetched")
-        return payload
-
-    def seconds_old(info: dict) -> float:
-        return now().timestamp() - datetime.fromisoformat(info["saved_at"]).timestamp()
-
-    def recently_fetched() -> bool:
-        """Whether the saved board was fetched (not uploaded) less than REUSE_SECONDS ago: as good as a new fetch,
-        and kinder to the partner feed. A board saved "in the future" (the clock moved back) isn't trusted."""
-        info = board_info()
-        return info is not None and info["source"] == "fetched" and 0 <= seconds_old(info) < REUSE_SECONDS
-
-    def board_for_run(progress: Progress, fresh: bool = False, fallback: bool = True) -> tuple[dict, str | None]:
-        """The board a run prices: one fetched under a minute ago (unless `fresh`), else a new fetch, or when that
-        fails (and `fallback`) the saved board and a warning saying so. Raises UserError when there's none of them,
-        BoardFetchFailed when the fetch failed and there's no `fallback`, and RunCancelled when the run's client has
-        gone."""
-        with write_lock:
-            progress.check()  # it may have waited its turn a while
-            if not fresh and recently_fetched():
-                return load_board(), None
-            try:
-                return fetch_and_save(progress), None
-            except FetchError as e:
-                if not fallback:
-                    raise BoardFetchFailed(str(e)) from e
-                reason = str(e)
-            info = board_info()
-            if info is None:
-                raise cli.UserError(f"couldn't fetch the board from PrizePicks' partner feed ({reason}), and there's "
-                                    "no saved board to fall back on: upload one")
-            payload = load_board()
-        age = seconds_old(info) / 60
-        warning = (f"couldn't fetch the board from PrizePicks' partner feed ({reason}); this run used the saved "
-                   f"board, {info['source']} {ago(age)}")
-        if age > cli.STALE_MINUTES:
-            warning += ", so PrizePicks lines may have moved"
-        return payload, warning
+    def store_named(platform: str) -> BoardStore:
+        if (found := platforms().get(platform)) is None:
+            raise HTTPException(404, f"no platform called {platform}")
+        return store_for(found)
 
     @app.get("/api/health")
     def health() -> dict:
         return {"status": "ok"}
 
     def default_settings() -> dict:
-        """The CLI's defaults, as run settings."""
+        """The CLI's defaults, as run settings, but on every platform: comparing them is what the page is for."""
         d = cli.parse_args([])
-        return {"sports": d.sports, "stake": d.stake, "hours": d.hours, "devig": d.devig, "ref_slip": None}
+        return {"sports": d.sports, "stake": d.stake, "hours": d.hours, "devig": d.devig, "ref_slip": None,
+                "platforms": list(ADAPTERS)}
 
     @app.get("/api/options")
     def options() -> dict:
-        try:
-            table = load_payouts(config_file(root, cli.platform_for(root).payouts))
-        except cli.UserError as e:  # a config/platforms.json that can't be used
-            raise HTTPException(500, str(e)) from e
+        known = platforms()
+        offered = {(t, n) for p in known.values() for t, sizes in p.payout_model_at(root).table.items() for n in sizes}
         return {
             "sports": cli.SPORTS,
             "devig": list(PRICING_METHODS),
-            "ref_slips": [f"{t}{n}" for t in table for n in sorted(table[t])],
-            "defaults": default_settings(),
-            "board_app_url": prizepicks.APP_URL,  # where to save a board by hand when the fetch fails
+            "ref_slips": [f"{t}{n}" for t, n in sorted(offered, key=lambda slip: (slip[0] != "power", slip[1]))],
+            "defaults": {**default_settings(), "platforms": list(known)},
+            # app_url: where to save a board by hand when the fetch fails, null where it can't be.
+            "platforms": [{"id": p.id, "name": p.name, "slip_names": p.slip_names, "promos": p.promos,
+                           "app_url": p.adapter.APP_URL} for p in known.values()],
         }
 
     settings_path = data_dir / SETTINGS
@@ -372,16 +355,27 @@ def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None
     # kept as each is saved, which only this app does.
     updated = {"settings": stored_settings()[1], "alerts": stored_alerts()[1]}
 
+    def every_platform(settings: SavedSettings) -> SavedSettings:
+        """These settings on platforms the app still has: all of them, when none was ever chosen or none is left."""
+        try:
+            known = list(cli.platforms_at(root))
+        except cli.UserError:  # /api/options and the run say what's wrong with platforms.json
+            known = list(ADAPTERS)
+        chosen = [p for p in known if p in (settings.platforms or known)]
+        return settings.model_copy(update={"platforms": chosen or known})
+
     def saved_settings() -> SavedSettings | None:
-        return stored_settings()[0]
+        saved = stored_settings()[0]
+        return saved and every_platform(saved)
 
     def settings_view(saved: SavedSettings | None, updated_at: str | None) -> dict:
         if saved is None:
             return {**default_settings(), "saved": False, "updated_at": None}
-        return {**saved.model_dump(), "saved": True, "updated_at": updated_at}
+        return {**every_platform(saved).model_dump(), "saved": True, "updated_at": updated_at}
 
     def save_settings(settings: SavedSettings) -> dict:
         """Save these as the run settings, stamped now. Call under settings_lock."""
+        settings = every_platform(settings)
         updated_at = now().isoformat()
         write_json(settings_path, {**settings.model_dump(), "updated_at": updated_at})
         updated["settings"] = updated_at
@@ -519,10 +513,16 @@ def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None
         return auto_status()
 
     # The latest finished run, as recorded (kept in memory too: a report runs to hundreds of KB). A run recorded
-    # before runs had ids has none.
+    # before runs had ids has none, and one recorded before there were platforms opens as a PrizePicks-only report.
     stored = read_json(data_dir / LATEST)
-    latest = {"entry": {"id": None, **stored}
-              if isinstance(stored, dict) and {"started_by", "started_at", "finished_at"} <= set(stored) else None}
+    if not (isinstance(stored, dict) and {"started_by", "started_at", "finished_at"} <= set(stored)):
+        stored = None
+    elif "report" in stored:
+        try:
+            stored["report"] = report_by_platform(stored["report"])
+        except (KeyError, TypeError):  # not a report this app wrote
+            stored = None
+    latest = {"entry": stored and {"id": None, **stored}}
     latest_lock = threading.Lock()  # held from keeping a latest run to saving it, so saves land in the same order
 
     def keep(entry: dict) -> None:
@@ -562,72 +562,79 @@ def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None
             "alerts_updated_at": updated["alerts"],
         }
 
-    @app.get("/api/board")
-    def get_board() -> dict:
-        info = board_info()
-        if info is None:
-            raise HTTPException(404, "no board yet")
-        return info
+    @app.get("/api/boards")
+    def get_boards() -> dict:
+        """{platform: its saved board's info, or null}."""
+        return {p.id: store_for(p).info() for p in platforms().values()}
 
-    @app.post("/api/board/fetch")
-    def fetch_board_now() -> dict:
-        """Fetch the board from the partner feed and save it (the page does on opening, when it has none or it's
-        stale). A board fetched under a minute ago is returned as it is."""
-        with write_lock:
-            if recently_fetched():
-                return board_info()
-            try:
-                fetch_and_save()
-            except FetchError as e:
-                raise HTTPException(502, f"couldn't fetch the board from PrizePicks' partner feed: {e}") from e
-        return board_info()
+    @app.post("/api/boards/{platform}/fetch")
+    def fetch_board_now(platform: str) -> dict:
+        """Fetch a platform's board and save it (the page does on opening, when it has none or it's stale). A board
+        fetched under a minute ago is returned as it is."""
+        store = store_named(platform)
+        try:
+            return store.refresh()
+        except FetchError as e:
+            raise HTTPException(502, f"couldn't fetch the board from {store.platform.adapter.FEED}: {e}") from e
 
-    @app.get("/api/board/lines")
-    def board_lines(sports: Annotated[str | None, Query()] = None,
+    @app.get("/api/boards/{platform}/lines")
+    def board_lines(platform: str, sports: Annotated[str | None, Query()] = None,
                     hours: Annotated[float | None, Query(gt=0)] = None) -> list[dict]:
         """Priceable standard lines on the board, for building promo legs."""
-        payload = load_board()
+        store = store_named(platform)
+        if (payload := store.payload()) is None:
+            raise HTTPException(409, "no board yet: fetch or upload one")
         defaults = cli.parse_args([])
         wanted = [x.strip().upper() for x in sports.split(",")] if sports else defaults.sports
         cfg = Config.load(root)
-        lines, _ = prizepicks.parse(payload, cfg, wanted, now(), hours or defaults.hours)
+        lines, _ = store.platform.adapter.parse(payload, cfg, wanted, now(), hours or defaults.hours)
         rows = {
             (l.player, cfg.stat_label(l.sport, l.stat), l.line, l.sport, matchup_label(game_id(l.sport, l.teams)))
-            for l in lines if l.stat
+            for l in lines if l.stat and not l.unpriced
         }
         return [
             {"sport": sport, "matchup": matchup, "player": player, "stat_label": label, "line": line}
             for player, label, line, sport, matchup in sorted(rows)
         ]
 
-    @app.put("/api/board")
-    def put_board(file: UploadFile) -> dict:
+    @app.put("/api/boards/{platform}")
+    def put_board(platform: str, file: UploadFile) -> dict:
         # A plain def: FastAPI runs it on a worker thread, so parsing a big board doesn't stall the server.
-        raw = file.file.read()
+        store = store_named(platform)
+        if store.platform.adapter.APP_URL is None:
+            raise HTTPException(409, f"{store.platform.name}'s board can only be fetched, not uploaded")
         try:
-            payload = prizepicks.read_feed(raw)
+            return store.upload(file.file.read(), file.filename)
         except FetchError as e:
-            raise HTTPException(422, "that file isn't a PrizePicks projections feed (expected a JSON object with a \"data\" list)") from e
-        with write_lock:
-            save_board(raw, payload, "uploaded", file.filename)
-        return board_info()
+            raise HTTPException(422, f"that file isn't a {store.platform.name} projections feed (expected a JSON "
+                                     "object with a \"data\" list)") from e
 
     def run_work(args, fallback: bool = True):
-        """What a run does, given its settings: price the board (fetched, reused, or with `fallback` the saved one
-        when the fetch fails) against the books. Without `fallback`, a failed fetch raises BoardFetchFailed."""
+        """What a run does, given its settings: fetch every platform's board at once (or reuse it, or with `fallback`
+        take the saved one when the fetch fails) and price them against the sportsbooks. Without `fallback`, raises
+        BoardFetchFailed when no board could be fetched."""
 
         def report(progress: Progress, announce) -> dict:
-            progress.step("Fetching the PrizePicks board")
-            # The run keeps the board it fetched (or fell back to): a later save can't change what it reports on.
-            payload, fallback_warning = board_for_run(progress, fresh=args.no_cache,  # "Fresh odds": a fresh board
-                                                      fallback=fallback)
-            if not fallback_warning:  # the page shows the new board now, not when the report lands
-                announce({"type": "board", "board": board_info()})
+            chosen = cli.platforms_for(args, root)
+            names = [p.name for p in chosen]
+            progress.step(f"Fetching the {' and '.join(names)} board{'s' if len(names) > 1 else ''}")
+
+            def board(platform: Platform) -> cli.Board:
+                # The run keeps the board it fetched (or fell back to): a later save can't change what it reports on.
+                found = store_for(platform).for_run(progress, fresh=args.no_cache,  # "Fresh odds": fresh boards too
+                                                    fallback=fallback)
+                if not found.failed and not found.warnings:  # the page shows it now, not when the report lands
+                    announce({"type": "board", "platform": platform.id, "board": found.info})
+                return found
+
+            with ThreadPoolExecutor(max_workers=len(chosen)) as pool:
+                futures = {p.id: pool.submit(board, p) for p in chosen}
+            raise_first_error([f.exception() for f in futures.values()])
+            boards = {pid: f.result() for pid, f in futures.items()}
+            if not fallback and all(b.failed for b in boards.values()):
+                raise BoardFetchFailed("; ".join(b.failed for b in boards.values()))
             http = Http(data_dir / "cache", use_cache=not args.no_cache, progress=progress)
-            result = cli.report_for(args, root, payload, http, now(), collect=collect)
-            if fallback_warning:
-                result["warnings"].insert(0, fallback_warning)
-            return result
+            return cli.report_for(args, root, boards, http, now(), collect=collect)
 
         return report
 
@@ -642,7 +649,14 @@ def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None
 
     @app.post("/api/run", response_model=None)
     def run(request: Request, settings: Annotated[RunSettings | None, Body()] = None):
-        args = (settings or RunSettings()).apply(cli.parse_args([]))
+        settings = settings or RunSettings()
+        args = settings.apply(cli.parse_args([]))
+        known = platforms()
+        for pid in (pid for pid, promo in settings.promos.items() if promo.kinds):
+            if pid not in args.platforms:
+                raise HTTPException(422, f"a promo was given for {pid}, which isn't in the run")
+            if not known[pid].promos:
+                raise HTTPException(422, f"promos aren't priced on {known[pid].name} yet")
         events = start(run_work(args), "manual", watch=True)
         if "application/x-ndjson" not in request.headers.get("accept", ""):
             *_, end = events
@@ -654,7 +668,8 @@ def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None
 
     def start_auto() -> bool:
         """Start an auto run, as a quarter mark does: while auto runs are on and no run is going. It prices the
-        saved run settings with feed promos and cached odds, and a failed board fetch switches auto runs off."""
+        saved run settings with feed promos and cached odds. A platform whose board can't be fetched is reported as
+        failed; when none can, auto runs switch off."""
         if not auto_on():
             return False
         saved = saved_settings() or SavedSettings(**default_settings())
@@ -666,8 +681,7 @@ def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None
             try:
                 return priced(progress, announce)
             except BoardFetchFailed as e:
-                reason = (f"the board couldn't be fetched from PrizePicks' partner feed ({e}), so auto runs were "
-                          "switched off")
+                reason = f"{e}, so auto runs were switched off"
                 set_auto(False, reason)
                 switched_off = True
                 raise cli.UserError(reason) from e

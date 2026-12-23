@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import { fakeServer, localTime, options, report, routes, runInfo, streamed } from './test/fixtures'
+import { fakeServer, localTime, options, report, routes, runInfo, savedBoards, streamed } from './test/fixtures'
 
 // Sprint 10: alerts through ntfy (GLOSSARY: Alert, Alert tier, Qualifying leg). The panel edits the alert settings
 // the server keeps; the latest run says how its alert went.
@@ -15,7 +15,7 @@ function stub(table: Parameters<typeof routes>[0] = {}) {
       ...server.routes,
       'GET /api/health': () => Response.json({ status: 'ok' }),
       'GET /api/options': () => Response.json(options),
-      'GET /api/board': () => Response.json({ saved_at: new Date().toISOString(), projections: 11, source: 'fetched' }),
+      'GET /api/boards': () => savedBoards({ saved_at: new Date().toISOString(), projections: 11, source: 'fetched' }),
       'POST /api/run': () => Response.json(report),
       ...table,
     }),

@@ -91,14 +91,14 @@ test('a failed board fetch alerts at priority 4: auto runs are off', async ({ pa
   const topic = topicFor('off')
   await alertsTo(request, topic)
   // An uploaded board is never reused, so the auto run fetches one, from a feed that isn't there.
-  expect((await request.put('/api/board', { multipart: { file: boardFile() } })).ok()).toBe(true)
+  expect((await request.put('/api/boards/prizepicks', { multipart: { file: boardFile() } })).ok()).toBe(true)
   removeFeed()
   try {
     await page.goto('/')
     const latest = await autoRunAlerted(request)
     const [alert] = await published(request)
     expect(alert).toMatchObject({ topic, priority: '4', title: `AUTO RUNS OFF · board fetch failed · ${hhmm(new Date(latest.started_at))}` })
-    expect(alert.body).toMatch(/couldn't be fetched from PrizePicks' partner feed/)
+    expect(alert.body).toMatch(/couldn't fetch the board from PrizePicks' partner feed/)
     await expect(page.getByRole('alert')).toContainText(/so auto runs were switched off/, { timeout: 10_000 })
     await expect(page.getByText('Alert sent · priority 4')).toBeVisible({ timeout: 10_000 })
   } finally {

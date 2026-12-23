@@ -21,13 +21,16 @@ export function runNotice(outcome: RunOutcome): RunNotice | null {
   if (!outcome.ok) return { kind: 'failed', title: 'Run failed', body: outcome.error }
   const { report } = outcome
   if (report.live_requests === 0) return null
-  if (report.slips.length === 0) {
-    return { kind: 'finished', title: 'Run finished', body: `No slips · ${plural(report.legs.length, 'leg')} priced` }
+  const slips = report.platforms.flatMap((p) => p.slips.map((s) => ({ ...s, platform: p.name })))
+  if (slips.length === 0) {
+    const legs = report.platforms.reduce((n, p) => n + p.legs.length, 0)
+    return { kind: 'finished', title: 'Run finished', body: `No slips · ${plural(legs, 'leg')} priced` }
   }
-  const best = report.slips.reduce((a, b) => (b.ev_pct > a.ev_pct ? b : a))
+  const best = slips.reduce((a, b) => (b.ev_pct > a.ev_pct ? b : a))
+  const where = report.platforms.length > 1 ? `, ${best.platform}` : ''
   return {
     kind: 'finished',
     title: 'Run finished',
-    body: `${plural(report.slips.length, 'slip')} · best ${signedPct(best.ev_pct)} EV (${slipName(best)})`,
+    body: `${plural(slips.length, 'slip')} · best ${signedPct(best.ev_pct)} EV (${slipName(best)}${where})`,
   }
 }
