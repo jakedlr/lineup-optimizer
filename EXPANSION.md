@@ -104,23 +104,35 @@ Payout models are defined in §5.
   its `options` (the market has none), was `line_discount` (over 0.5 yards at 1.78) or `over_boost` (same line, over
   raised to 2.00), so a promo can change the multiplier rather than the line. The ordinary twin has empty `metadata`.
   A `line_discount` lists an under 0.5 too: only its over is the promo.
-- **Payout: not settled.** Three slips from the user's app on 2026-12-23, with the multipliers the feed held at the time:
+- **Payout: partly settled.** Slips from the user's app on 2026-12-23. A and C use the feed's multipliers, the rest the
+  app's. The app sometimes cuts and sometimes rounds the last digit.
 
   | Slip | Multipliers | Product | Max | Max / product | Flex by misses |
   |---|---|---|---|---|---|
-  | A: 3 NFL, one a free pick | 2.07, 1.98, 1.78 (free) | 7.296 | 7.29 | 1.00 | 3.77 / 1.25 |
-  | B: 3 NBA | 2.11, 1.85, 1.65 | 6.441 | 6.95 | **1.08** | 3.48 / 1.13 |
-  | C: 6 NBA | 1.78, 2.10, 1.82, 1.60, 1.78, 1.75 | 33.907 | 37.97 | **1.12** | 26.62 / 2.06 / 0.41 |
+  | A: 3 NFL, one a free pick | 2.07, 1.98, 1.78 (free) | 7.296 | 7.29 | 1.000 | 3.77 / 1.25 |
+  | B: 3 NBA | 2.11, 1.85, 1.65 | 6.441 | 6.95 | 1.079 | 3.48 / 1.13 |
+  | N: 3 NFL | 1.79, 1.73, 1.80 | 5.574 | 6.01 | 1.078 | 3.14 / 1.05 |
+  | C: 6 NBA | 1.78, 2.10, 1.82, 1.60, 1.78, 1.75 | 33.907 | 37.97 | **1.120** | 26.62 / 2.06 / 0.41 |
+  | L2: NBA ladder | 1.82, 1.78 | 3.240 | 3.23 | 1.00 | none |
+  | L3 | + 1.84 | 5.961 | 6.43 | 1.079 | 3.29 / 1.10 |
+  | L4 | + 1.74, the first pick's teammate | 10.372 | 11.11 | 1.071 | 6.10 / 1.52 |
+  | L5 | + 1.84 | 19.084 | 21.04 | 1.102 | 10.35 / 2.06 / 0.42 |
+  | L6 | + 1.83 | 34.924 | 40.30 | **1.154** | 25.24 / 2.10 / 0.42 |
+  | L7 | + 1.76 | 61.467 | 72.83 | 1.185 | 45.92 / 3.34 / 0.56 |
+  | L8 | + a pick the screenshot doesn't show | | 138.33 | | 87.53 / 5.62 / 0.80 |
 
-  So Max pays the product or more, and the extra seems to grow with the number of picks. A got none: because of the free
-  pick, or because it was NFL? For three correct of three, Flex matched the mean of the pair products (3.769 and 3.479),
-  but that rule fails for C, where the five-pick mean is 18.9. Guess to test: a base payout per size, scaled by the multipliers.
-- **Still needed** [probe]: one lineup with no free pick, shown at every size from 2 to 8, and a 3-pick NFL slip with no
-  free pick. Fit the rule on those, then check it on a slip it hasn't seen. Don't price Sleeper before that: 8 to 12% of
-  the payout is more than any edge.
+  - **Holds in every slip:** a 2-pick pays the product; a 3-pick Max pays 1.079 × the product in either league, or 1.0 with
+    a free pick; a 3-pick Flex pays the mean of its pair products when all hit (four of four). Max is never under the
+    product by more than the last digit.
+  - **Open:** four picks and up. C and L6 are both six picks and differ by 3%. L4 to L8 hold two Spurs, which may be why.
+  - **Still needed** [probe]: sizes 4 to 8 with every pick from a different game, then one slip to check the rule on.
 - **Flex** [official]: from three picks, one miss allowed; from five picks, two. Offered only when its payout is at least
   1.25x. That's a condition on the slip, not a floor on each tier: B paid 1.13 for two correct.
 - **Voids** [official]: a push or a player who doesn't play drops out and the rest is regraded; a 2-pick is refunded.
+- **Does the feed match the app?** [probe] On 2026-12-23 at 10:21 all eleven NBA props checked did, bar moves the feed's
+  own timestamps explain. Four NFL passing-yards props checked did not: Love 263.5 in the app and 264.5 in the feed, Young 226.5 and
+  227.5, McKee 176.5 and 178.5, DeVito the same line at other multipliers. The feed still hadn't changed four minutes
+  later. Explain this before trusting Sleeper's NFL lines.
 - **Rules** [official]: 2–8 picks, more than one team, $500 most in Regular pools, $1 in Beginner/Intermediate.
 - **Stats:** NBA `points, rebounds, assists, threes_made, pts_reb_ast, points_and_rebounds, points_and_assists,
   rebounds_and_assists, blocks_and_steals, steals, blocks`; NFL `passing_yards, pass_completions, passing_attempts,

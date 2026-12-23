@@ -637,7 +637,8 @@ folded or compacted.
 - [x] An unknown payout model is refused by name; a `config/platforms.json` override is used
 - [x] `EXPANSION.md` §3 updated; fixtures trimmed for the platforms that answered
 - [x] Underdog's payout rule matches a slip in the user's app (2026-12-23), for a 3-pick
-- [ ] Sleeper's payout rule: three slips seen, rule not worked out yet (Sprint 14, step 0)
+- [ ] Sleeper's payout rule: settled for two and three picks, open from four up; and its feed's NFL passing yards don't
+      match the app (Sprint 14, step 0)
 
 **Probe results** (2026-12-22, 23:05 Pacific, one request at a time per platform)
 
