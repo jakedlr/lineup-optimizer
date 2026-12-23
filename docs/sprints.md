@@ -638,8 +638,8 @@ folded or compacted.
 - [x] `EXPANSION.md` §3 updated; fixtures trimmed for the platforms that answered
 - [x] Underdog's payout rule matches the user's app (2026-12-23): every size and tier of an NHL ladder, 22 figures,
       from the feed's own modifiers. One NBA slip is still to check (Sprint 15)
-- [ ] Sleeper's payout rule: settled, and it passed a test ladder it wasn't fitted to; and its feed's NFL
-      passing yards and touchdowns don't match the app (Sprint 14, step 0)
+- [x] Sleeper's payout rule: settled (2026-12-23), and it passed a test ladder it wasn't fitted to
+- [ ] Sleeper's feed matches the app: yes for NBA and NHL, **no for NFL** (0 of 16 props), cause unknown
 
 **Probe results** (2026-12-22, 23:05 Pacific, one request at a time per platform)
 

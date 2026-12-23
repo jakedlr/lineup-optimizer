@@ -185,14 +185,19 @@ Payout models are defined in §5.
 - **Flex** [official]: from three picks, one miss allowed; from five picks, two. Offered only when its payout is at least
   1.25x. That's a condition on the slip, not a floor on each tier: B paid 1.13 for two correct.
 - **Voids** [official]: a push or a player who doesn't play drops out and the rest is regraded; a 2-pick is refunded.
-- **Does the feed match the app?** [probe] On 2026-12-23 it did for eleven NBA props, twelve NHL props (every one
-  checked, line and multiplier) and NFL fantasy points (3) and targets (2). It **didn't** for NFL passing yards (4 of 4, at 10:21 and again at 13:41: Love 263.5 against 265.5, Young
-  226.5 / 227.5, McKee 176.5 / 178.5, DeVito's multipliers) or rush + receiving touchdowns (2 of 2: 1.62 against 1.70,
-  6.09 / 6.06). Higgins' longest reception was in the app and not in the feed. Until this is explained, treat those NFL
-  stats as unpriced and say so.
-  - Ruled out: caching, a feed that is merely late, and the `eg=15.control` / `15.treatment` test-group parameter.
-  - `lines/available_alt` lists alternate lines (`line_type` `alt`, higher only). Its passing yards differ too: Love 275+ is 1.90
-    there and 1.82 in the app.
+- **Does the feed match the app?** [probe, 2026-12-23]
+  - **NBA and NHL: yes.** Eleven NBA props, bar moves the feed's timestamps explain, and twelve of twelve NHL props.
+  - **NFL: no, for every stat FanDuel and DraftKings also price.** Rushing yards, receiving yards, receptions and passing
+    touchdowns: 0 of 16 matched within a minute of the screenshots. Passing yards: 0 of 4, twice. Rush + receiving touchdowns: 0 of 2.
+    Lines were off by at most a yard at 14:23 and multipliers by up to 0.17; Love's passing yards by two yards at 13:41.
+    Fantasy points (3) and targets (2) did match. `passing_yards` for Stroud matched on an earlier slip.
+  - The cause isn't known. Ruled out: caching, a feed that is merely late, leaving out `dynamic` or adding `first_sport` / `sports[]`,
+    and the `eg=15.control` / `15.treatment` test-group parameter. `lines/v1/nfl` is a 404. No public reader found sends anything else.
+  - `lines/available_alt` lists alternate lines (`line_type` `alt`, higher only). Its NFL passing yards differ too: Love
+    275+ is 1.90 there and 1.82 in the app.
+  - **So Sleeper starts with NBA and NHL**, unless the user decides otherwise. NFL legs priced from this feed could be ones the
+    app doesn't offer.
+- **Promos seen** [probe]: "25% boost", three or more picks from one sport, $30 most, 4.0x least (for Sprint 16).
 - **Rules** [official]: 2–8 picks, more than one team, $500 most in Regular pools, $1 in Beginner/Intermediate.
 - **Stats:** NBA `points, rebounds, assists, threes_made, pts_reb_ast, points_and_rebounds, points_and_assists,
   rebounds_and_assists, blocks_and_steals, steals, blocks`; NFL `passing_yards, pass_completions, passing_attempts,
@@ -483,15 +488,15 @@ first failing tests; write the rest as you go.
 ### Sprint 14: Sleeper, and the overview
 **Goal:** the first run that compares two platforms. The largest sprint: build it in the order below, committing each
 part green.
-0. Settle Sleeper's payout rule from the slips §3 still needs.
+0. Settle Sleeper's payout rule. **Done** 2026-12-23 (§3).
 1. Per-pick payout model, side choice by `p × m`, slip building for it.
 2. Sleeper adapter with the player-name cache; start times from the game picker.
 3. The report's `platforms` level, board storage per platform, both migrations, the API.
 4. The overview and detail, with platform chips in Run settings. `prototype` first; sign-off from screenshots.
 
 **First tests:** a line at over 44% × 2.30 and under 56% × 1.63 plays the over (1.012 against 0.913), though the under
-is likelier; slips A, B and C from §3 pay what
-the app showed, on Max and Flex; best slip equals brute force on 9 games; a failed Sleeper board leaves PrizePicks'
+is likelier; the ladders in §3 pay what the app showed on Max, and on Flex within 1%
+when all hit; best slip equals brute force on 9 games; a failed Sleeper board leaves PrizePicks'
 entry untouched; an old `latest.json` opens; the row is reachable and opens by keyboard; at 390px the detail replaces
 the overview and Back returns.
 **Done when:** one run shows both platforms; either can fail alone; odds are requested once for both; a real
