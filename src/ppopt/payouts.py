@@ -101,6 +101,10 @@ class FixedTable:
     def break_even(self, slip_type: str, size: int, boost: float | None = None) -> float:
         return break_even(self.table[slip_type][size], size, boost)
 
+    def cap(self, slip_type: str, multipliers) -> float | None:
+        """The cap (times the stake) on what this slip pays, when it could pay more: never, here."""
+        return None
+
 
 def load_fixed_table(path: str | Path) -> FixedTable:
     return FixedTable(load_payouts(path))
@@ -129,11 +133,16 @@ class PerPick:
         """The multiple of its stake a slip of `size` picks pays when just the picks with these multipliers hit."""
         return min(self._uncapped(slip_type, size, hits), self.caps.get(slip_type, math.inf))
 
+    def cap(self, slip_type: str, multipliers) -> float | None:
+        """The cap (times the stake) on what a slip of picks with these multipliers pays, when it could pay more."""
+        cap = self.caps.get(slip_type, math.inf)
+        return cap if self._uncapped(slip_type, len(multipliers), multipliers) > cap else None
+
     def ev(self, picks, slip_type: str, stake: float, bonus: bool = False, boost: float | None = None):
         if bonus or boost is not None:
             raise ValueError("promos aren't priced on platforms that pay by the pick yet")
         size = len(picks)
-        if self._uncapped(slip_type, size, [m for _, m in picks]) <= self.caps.get(slip_type, math.inf):
+        if self.cap(slip_type, [m for _, m in picks]) is None:
             # Picks from different games are independent, so a product's average is the product of the averages.
             back = self._uncapped(slip_type, size, [p * m for p, m in picks])
         else:  # the cap bites on some outcomes: go through them all (256 at most)

@@ -25,9 +25,9 @@ function Check() {
   )
 }
 
-/** A reference slip as the chosen platforms name it: "Power 3", "Max 3", or "Power 3 / Max 3" over both. */
+/** A reference slip as the chosen platforms that offer it name it: "Power 3", "Max 3", or "Power 3 / Max 3" over both; "" when none does. */
 function refLabel(r: string, options: Options, chosen: string[]) {
-  const names = options.platforms.filter((p) => chosen.includes(p.id)).map((p) => p.slip_names[r.slice(0, -1)])
+  const names = options.platforms.filter((p) => chosen.includes(p.id) && p.ref_slips.includes(r)).map((p) => p.slip_names[r.slice(0, -1)])
   return [...new Set(names)].map((n) => `${n} ${r.slice(-1)}`).join(' / ')
 }
 
@@ -71,6 +71,8 @@ export function SettingsPanel({ options, settings, onChange, saveError, savedAt,
         {why(field)}
       </p>
     )
+  // One chosen earlier that no chosen platform offers counts as auto, as it does in a run.
+  const refSlips = options.ref_slips.filter((r) => refLabel(r, options, settings.platforms))
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => onChange({ ...settings, [key]: value })
 
   const [notifyState, setNotifyState] = useState(systemNotifyState)
@@ -174,9 +176,9 @@ export function SettingsPanel({ options, settings, onChange, saveError, savedAt,
           </label>
           <label className="field">
             <span>Edge against</span>
-            <select value={settings.refSlip} onChange={(e) => set('refSlip', e.target.value)}>
+            <select value={refSlips.includes(settings.refSlip) ? settings.refSlip : ''} onChange={(e) => set('refSlip', e.target.value)}>
               <option value="">Lowest break-even (auto)</option>
-              {options.ref_slips.map((r) => (
+              {refSlips.map((r) => (
                 <option key={r} value={r}>
                   {refLabel(r, options, settings.platforms)}
                 </option>

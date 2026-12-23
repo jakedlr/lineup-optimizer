@@ -175,6 +175,43 @@ def test_anything_but_a_list_of_markets_is_a_failed_fetch(tmp_path, body):
         board(tmp_path, Feed(**{"lines/available": (200, body)}))
 
 
+@pytest.mark.parametrize("change", [{"options": None}, {"options": [None]}, {"game_id": [1]}])
+def test_a_feed_that_changed_shape_is_a_failed_fetch(tmp_path, change):
+    lines = load("lines")
+    nba = next(m for m in lines if m["sport"] == "nba")
+    nba.update(change)
+    with pytest.raises(FetchError, match="changed shape"):
+        board(tmp_path, Feed(**{"lines/available": (200, lines)}))
+
+
+@pytest.mark.parametrize("bad", [None, {}, {"error": "try later"}])
+def test_a_bad_answer_for_names_is_never_kept_and_the_old_ones_are_used(tmp_path, bad):
+    import os
+    import time
+
+    first = board(tmp_path)
+    for f in (tmp_path / "kept").iterdir():
+        os.utime(f, (time.time() - 90_000,) * 2)
+    assert board(tmp_path, Feed(**{"players/nba": (200, bad)}))["players"] == first["players"]
+    healthy = Feed()
+    board(tmp_path, healthy)
+    assert healthy.count("players/nba") == 1  # the bad answer didn't count as today's
+
+
+@pytest.mark.parametrize("change", [{"payout_multiplier": None}, {"payout_multiplier": "soon"}, {"outcome_value": None}])
+def test_a_side_without_a_usable_number_is_not_offered(tmp_path, cfg, change):
+    payload = board(tmp_path)
+    whole = parsed(payload, cfg)
+    target = next(m for m in payload["lines"] if m["sport"] == "nba" and len(m["options"]) == 2)
+    side = target["options"][0]["outcome"]
+    target["options"][0].update(change)
+    lines = parsed(payload, cfg)
+    assert len(lines) == len(whole)
+    assert sum(l.sides != w.sides for l, w in zip(lines, whole)) == 1
+    [changed] = [l for l, w in zip(lines, whole) if l.sides != w.sides]
+    assert side not in changed.sides
+
+
 def test_a_dropped_connection_is_a_failed_fetch(tmp_path):
     def down(url):
         raise OSError("connection reset")

@@ -154,12 +154,6 @@ def test_a_reference_slip_only_one_platform_offers_leaves_the_other_its_own():
     assert entry(report, "prizepicks")["ref_slip"] == own
 
 
-def test_a_reference_slip_no_platform_in_the_run_offers_is_an_error():
-    args = cli.parse_args(["--ref-slip", "power7"])
-    with pytest.raises(cli.UserError, match="power7"):
-        cli.report_for(args, ROOT, {"prizepicks": cli.Board(pp_payload())}, None, NOW, collect=lambda *a: (pp_markets(), []))
-
-
 # --- the command line ---------------------------------------------------------------------------
 
 def test_prizepicks_alone_is_the_default():
@@ -212,3 +206,39 @@ def test_unusable_platform_options_say_what_is_wrong(argv, problem, capsys):
     except SystemExit as e:
         assert e.code == 2
     assert problem in capsys.readouterr().err
+
+
+BAD_PROMO = ["--promoLeg", "NFL", "CHI vs NE", "Nobody Known", "Over 215.5 Pass Yards"]
+
+
+def test_a_promo_leg_that_cannot_be_priced_fails_its_own_platform_only():
+    report = price(boards(), BAD_PROMO)
+    assert entry(report, "prizepicks")["status"] == "failed"
+    assert "Nobody Known" in entry(report, "prizepicks")["reason"]
+    assert entry(report, "sleeper")["status"] == "ok" and entry(report, "sleeper")["legs"]
+
+
+def test_a_promo_leg_that_cannot_be_priced_fails_the_run_when_nothing_else_was_priced():
+    with pytest.raises(cli.UserError, match="Nobody Known.*HTTP 500"):
+        price(boards(sleeper=cli.Board(failed="HTTP 500")), BAD_PROMO)
+
+
+def test_a_slip_whose_payout_is_capped_is_said_to_be():
+    payload = sleeper_payload()
+    for market in payload["lines"]:
+        for option in market["options"]:
+            option["payout_multiplier"] = "40"
+    entry_ = entry(price(boards(sleeper=cli.Board(payload))), "sleeper")
+    assert "Max 2 pays at most 1000x the stake, which its EV counts" in entry_["warnings"]
+    assert not any("at most" in w for w in entry(price(boards()), "sleeper")["warnings"])
+
+
+@pytest.mark.parametrize("argv, problem", [
+    (["--ref-slip", "power7"], "power7 isn't a slip on PrizePicks"),
+    (["--size", "7"], "PrizePicks has no slip of 7 picks"),
+    (["--platform", "sleeper", "--type", "flex", "--size", "2"], "Sleeper has no flex of 2 picks"),
+    (["--platform", "sleeper", "--payouts", "mine.json"], "PrizePicks isn't in the run"),
+])
+def test_the_command_line_refuses_a_slip_no_chosen_platform_offers(argv, problem):
+    with pytest.raises(cli.UserError, match=problem):
+        cli.load_boards(cli.parse_args(argv), ROOT, http=None)

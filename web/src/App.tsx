@@ -286,9 +286,9 @@ function App() {
   useEffect(() => () => watching.current?.abort(), []) // leaving stops watching; the run goes on
 
   // The platforms whose promo-leg picker needs a board before a run: every run fetches its own otherwise.
-  const picking = options?.platforms.filter((p) => p.promos).map((p) => p.id).join()
+  const picking = settings && options?.platforms.filter((p) => p.promos && settings.platforms.includes(p.id)).map((p) => p.id).join()
   useEffect(() => {
-    if (picking === undefined) return
+    if (picking === undefined || picking === null) return
     // StrictMode mounts twice in dev: results from the discarded mount are dropped, so only the kept one fetches a
     // board (back-to-back fetches get rate-limited by the partner feed).
     let live = true
@@ -334,7 +334,7 @@ function App() {
       const board = await putBoard(platform, file)
       setBoards((all) => ({ ...all, [platform]: board }))
       if (hash !== platform) namePlatform(platform) // stay on it: with its old result gone, another would be the best
-      setFetchErrors(({ [platform]: _, ...others }) => others) // the upload is the fallback for it
+      setFetchErrors((all) => Object.fromEntries(Object.entries(all).filter(([p]) => p !== platform))) // the upload is the fallback for it
       // Its part of a report from the old board no longer matches, and its promo legs were picked from that board.
       setReport((was) => {
         const kept = was?.report.platforms.filter((p) => p.id !== platform) ?? []
@@ -506,7 +506,7 @@ function App() {
 
       {options && settings && open && (report || going || opened || status.missed) && (
         <div className="platforms" data-chosen={chosen ? '' : undefined} ref={platformsRef}>
-          <Overview rows={rows} open={open.id} ran={!!report} stale={stale} busy={!!going}>
+          <Overview rows={rows} open={open.id} ran={report && { at: report.at, platforms: report.report.settings.platforms }} stale={stale} busy={!!going}>
             {report && (
               <ReportHead report={report.report} label={runLabel(report.by, report.at, stale)} at={report.at} alert={alertOf(report.id)} />
             )}
@@ -572,7 +572,7 @@ function App() {
                   </div>
                   <div className="block">
                     <h3>Top Legs</h3>
-                    <p className="empty-box muted">Every line on the board priced against FanDuel and DraftKings, best edge first.</p>
+                    <p className="empty-box muted">Every line on the board priced against FanDuel and DraftKings, best first.</p>
                   </div>
                 </section>
               )

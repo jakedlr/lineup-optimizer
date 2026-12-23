@@ -93,6 +93,8 @@ export interface PlatformOption {
   slip_names: Record<string, string>
   /** Whether a run can price promos on it. */
   promos: boolean
+  /** The slips it offers, as a reference for edges: "power3", "flex5". */
+  ref_slips: string[]
   /** The app's own feed, for saving a board by hand when the fetch fails; null where that can't be done. */
   app_url: string | null
 }

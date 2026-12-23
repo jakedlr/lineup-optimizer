@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Callable
 
 from .cli import STALE_MINUTES, Board
-from .progress import Progress
+from .progress import Progress, RunCancelled
 from .runs import write_aside
 from .sources.http import REUSE_SECONDS, FetchError
 from .sources.platforms import Platform
@@ -126,6 +126,10 @@ class BoardStore:
                 return Board(self._fetch_and_save(progress), self.info())
             except FetchError as e:
                 reason = f"couldn't fetch the board from {feed} ({e})"
+            except RunCancelled:
+                raise
+            except Exception as e:  # noqa: BLE001 - a reader that breaks fails its own platform only (ADR 0004)
+                reason = f"couldn't read the board from {feed} ({type(e).__name__}: {e})"
             info = self.info()
             if not fallback:
                 return Board(failed=reason)

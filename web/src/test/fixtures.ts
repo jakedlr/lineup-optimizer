@@ -123,7 +123,7 @@ export function routes(table: Record<string, Route>) {
 export const options: Options = {
   sports: ['NFL', 'NBA', 'NHL', 'MLB'],
   devig: ['worst', 'multiplicative', 'additive', 'power', 'shin'],
-  ref_slips: ['power2', 'power3', 'power4', 'power5', 'power6', 'flex2', 'flex3', 'flex4', 'flex5', 'flex6'],
+  ref_slips: ['power2', 'power3', 'power4', 'power5', 'power6', 'power7', 'flex2', 'flex3', 'flex4', 'flex5', 'flex6'],
   defaults: {
     platforms: ['prizepicks'],
     sports: ['NFL', 'NBA', 'NHL', 'MLB'],
@@ -138,9 +138,10 @@ export const options: Options = {
       name: 'PrizePicks',
       slip_names: { power: 'Power', flex: 'Flex' },
       promos: true,
+      ref_slips: ['power2', 'power3', 'power4', 'power5', 'power6', 'flex2', 'flex3', 'flex4', 'flex5', 'flex6'],
       app_url: 'https://api.prizepicks.com/projections?per_page=1000&single_stat=true&game_mode=pickem',
     },
-    { id: 'sleeper', name: 'Sleeper', slip_names: { power: 'Max', flex: 'Flex' }, promos: false, app_url: null },
+    { id: 'sleeper', name: 'Sleeper', slip_names: { power: 'Max', flex: 'Flex' }, promos: false, ref_slips: ['power2', 'power3', 'power7', 'flex3', 'flex5'], app_url: null },
   ],
 }
 

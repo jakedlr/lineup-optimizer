@@ -39,6 +39,9 @@ class Platform:
         """Its payout model, from its payouts file (or `file` instead)."""
         return PAYOUT_MODELS[self.payout_model](file or config_file(root, self.payouts))
 
+    def offers(self, root: str | Path, slip_type: str, size: int, file: str | Path | None = None) -> bool:
+        return size in self.payout_model_at(root, file).table.get(slip_type, {})
+
     def slip_name(self, slip_type: str) -> str:
         return self.slip_names.get(slip_type, slip_type.title())
 
@@ -69,7 +72,7 @@ def load_platforms(root: str | Path) -> dict[str, Platform]:
         if pid not in ADAPTERS:
             raise ValueError(f"platforms.json: {pid} has no board reader")
         platforms[pid] = Platform(pid, *(entry[f] for f in _REQUIRED), adapter=ADAPTERS[pid],
-                                  slip_names=entry.get("slip_names", {}), promos=entry.get("promos") is True)
+                                  slip_names=entry.get("slip_names", {}), promos=entry.get("promos", pid == "prizepicks") is True)  # a file from before `promos`
     if "prizepicks" not in platforms:
         raise ValueError("platforms.json: no entry for prizepicks")
     return platforms

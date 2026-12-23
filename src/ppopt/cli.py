@@ -234,6 +234,11 @@ def run(args: argparse.Namespace, root: Path, payload: dict, markets: list, now:
         types=[args.type] if args.type else None, sizes=[args.size] if args.size else None,
     )
 
+    for s in slips:
+        if cap := model.cap(s.slip_type, [l.multiplier for l in s.legs]):
+            warnings.append(f"{platform.slip_name(s.slip_type)} {s.size} pays at most {cap:g}x the stake, "
+                            "which its EV counts")
+
     return _entry(
         platform, "ok" if legs else "nothing_priced",
         "" if legs else f"none of its {len(lines)} lines matched a sportsbook line",
@@ -324,19 +329,21 @@ def _nothing_to_price(platform: Platform, args) -> str:
             "try more hours or other leagues, or save a fresh board if this one is old")
 
 
+def _reasons(entries) -> str:
+    """Why no platform has anything: its reason, or each one's by name."""
+    entries = list(entries)
+    return entries[0]["reason"] if len(entries) == 1 else "; ".join(f"{e['name']}: {e['reason']}" for e in entries)
+
+
 def report_for(args, root: Path, boards: dict[str, Board], http: Http, now: datetime, collect=None,
                clock=time.monotonic) -> dict:
     """Fetch the odds every board needs, once, and build the report, a part per platform. A platform that fails or has
-    nothing to price doesn't stop the others; when none has anything, that's a UserError. Shared by the CLI and the
-    web app."""
+    nothing to price doesn't stop the others; when none has anything, that's a UserError. A reference slip a
+    platform doesn't offer gives way to its lowest break-even. Shared by the CLI and the web app."""
     started = clock()
     collect = collect or collect_markets
     cfg = Config.load(root)
     platforms = platforms_for(args, root)
-    if args.ref_slip and not any(
-            args.ref_slip[1] in p.payout_model_at(root, args.payouts if p.id == "prizepicks" else None)
-            .table.get(args.ref_slip[0], {}) for p in platforms):
-        raise UserError(f"--ref-slip {args.ref_slip[0]}{args.ref_slip[1]} is not in the payout table")
     try:
         manual = [parse_promo_leg(v, cfg) for v in args.promo_legs]
     except ValueError as e:
@@ -365,9 +372,7 @@ def report_for(args, root: Path, boards: dict[str, Board], http: Http, now: date
         for game, stats in board_needs([*lines, *used_promos, *own_manual]).items():
             needs.setdefault(game, set()).update(stats)
     if not parsed:
-        settled = list(entries.values())
-        raise UserError(settled[0]["reason"] if len(settled) == 1
-                        else "; ".join(f"{e['name']}: {e['reason']}" for e in settled))
+        raise UserError(_reasons(entries[p.id] for p in platforms))
 
     books = json.loads(config_file(root, "books.json").read_text())
     live_before = getattr(http, "live_requests", 0)  # the CLI may have fetched boards on this Http
@@ -385,11 +390,18 @@ def report_for(args, root: Path, boards: dict[str, Board], http: Http, now: date
     for platform in platforms:
         board = boards[platform.id]
         if platform.id in parsed:
-            entries[platform.id] = run(args, root, board.payload, markets, now, parsed[platform.id], platform)
+            try:
+                entries[platform.id] = run(args, root, board.payload, markets, now, parsed[platform.id], platform)
+            except UserError as e:  # a promo leg no book prices
+                if len(platforms) == 1:
+                    raise
+                entries[platform.id] = _entry(platform, "failed", str(e))
         entry = entries[platform.id]
         entry["board"] = board.info
         entry["warnings"] = board.warnings + entry["warnings"]
         entry["left_out"] = {s: why for s, why in platform.adapter.LEFT_OUT.items() if s in args.sports}
+    if len(platforms) > 1 and all(e["status"] == "failed" for e in entries.values()):
+        raise UserError(_reasons(entries[p.id] for p in platforms))
     timing = {"seconds": clock() - started, "books": dict(getattr(http, "timing", {}))}
     return {
         "settings": {"sports": args.sports, "hours": args.hours, "stake": args.stake, "devig": args.devig,
@@ -422,6 +434,17 @@ def load_boards(args, root: Path, http: Http) -> dict[str, Board]:
         raise UserError("a promo applies to one platform: name just that one with --platform")
     if promo and not platforms[0].promos:
         raise UserError(f"promos aren't priced on {platforms[0].name} yet")
+    if args.payouts and "prizepicks" not in args.platforms:
+        raise UserError("--payouts is PrizePicks' payout table, and PrizePicks isn't in the run")
+    names = " or ".join(p.name for p in platforms)
+
+    def offered(slip_type: str, size: int) -> bool:
+        return any(p.offers(root, slip_type, size, args.payouts if p.id == "prizepicks" else None) for p in platforms)
+
+    if args.ref_slip and not offered(*args.ref_slip):
+        raise UserError(f"--ref-slip {args.ref_slip[0]}{args.ref_slip[1]} isn't a slip on {names}")
+    if args.size and not any(offered(t, args.size) for t in ([args.type] if args.type else ["power", "flex"])):
+        raise UserError(f"{names} has no {args.type or 'slip'} of {args.size} picks")
     files = dict(args.boards)
     if args.pp_file:
         files["prizepicks"] = args.pp_file

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 
-const read = () => decodeURIComponent(location.hash.slice(1))
+const read = () => location.hash.slice(1) // platform ids are plain ASCII
 
 const subscribe = (tell: () => void) => {
   window.addEventListener('hashchange', tell)

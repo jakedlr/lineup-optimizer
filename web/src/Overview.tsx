@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { PlatformOption, PlatformReport, Slip } from './api'
-import { ago, minutesSince, sentence, signedMoney, signedPct, signOf, slipName } from './format'
+import { ago, minutesSince, sentence, signedMoney, signedPct, signOf, slipName, STALE_MINUTES } from './format'
 import { useNow } from './useNow'
 
 /** A platform's line in the overview: what the shown report says of it, if anything. */
@@ -27,18 +27,34 @@ export function overviewRows(entries: PlatformReport[], known: PlatformOption[],
   return [...playable, ...rows.filter((r) => !r.best), ...missing]
 }
 
-/** How a platform stands, in words. Its board is named only when it was uploaded: a run's own is as old as the run. */
-function State({ row, ran }: { row: Row; ran: boolean }) {
+/** The run a report came from: when it started, and the platforms it was asked for. */
+export interface Ran {
+  at: string
+  platforms: string[]
+}
+
+/** Older than this when the run began, a board wasn't fetched for it: the run fell back on a saved one. */
+const REUSED_MINUTES = 2
+
+/** How a platform stands, in words. Its board is named only when the run didn't fetch it: else it's as old as the run. */
+function State({ row, ran }: { row: Row; ran: Ran | null }) {
   const now = useNow()
   const { entry } = row
-  if (!entry) return <>{ran ? 'Not in this run' : 'No run yet'}</>
+  if (!entry) return <>{!ran ? 'No run yet' : ran.platforms.includes(row.id) ? 'New board: run again' : 'Not in this run'}</>
   if (entry.status !== 'ok') return <>{sentence(entry.reason)}</>
   const { board } = entry
-  const uploaded = board?.source === 'uploaded' && ` · board uploaded ${ago(minutesSince(board.saved_at, now))}`
+  const before = board && ran ? minutesSince(board.saved_at, Date.parse(ran.at)) : 0
   return (
     <>
       {`${entry.legs.length.toLocaleString('en-US')} legs priced`}
-      {uploaded}
+      {board && (board.source === 'uploaded' || before >= REUSED_MINUTES) && (
+        <>
+          {' · '}
+          <span className={before > STALE_MINUTES ? 'warn' : undefined}>
+            {`board ${board.source} ${ago(minutesSince(board.saved_at, now))}`}
+          </span>
+        </>
+      )}
     </>
   )
 }
@@ -47,8 +63,8 @@ interface Props {
   rows: Row[]
   /** The platform whose detail is open. */
   open: string
-  /** Whether a report is shown (else no run has finished yet). */
-  ran: boolean
+  /** The run whose report is shown (null: no run has finished yet). */
+  ran: Ran | null
   stale: boolean
   busy: boolean
   /** The run's own line: which one, how old, its settings, its download. */

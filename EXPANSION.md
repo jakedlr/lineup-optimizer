@@ -312,9 +312,9 @@ working.
 **`stats.json`**: add one mapping per platform beside `"prizepicks"`. `Config.pp_stat` becomes
 `platform_stat(platform, sport, name)`.
 
-**Lines with no start time** (a Sleeper game missing from the game picker): match by sport, teams and date. If a
-sportsbook market in the window exists for the same teams on that date, the line is in the window; otherwise it's
-unpriced with "no start time". Drop anything not `pre_game`.
+**Lines with no start time** (a Sleeper game missing from the game picker) are listed as unpriced with "no start
+time". Every game seen so far was in the picker, so matching them to a sportsbook's game by teams and date isn't
+built. Drop anything not `pre_game`.
 
 **Fetching:** boards in parallel, each host paced on its own through the existing `Http` views, then the odds once for
 the union of needs. The rules that exist for PrizePicks (one-minute reuse, 30-minute staleness, fall back to the last

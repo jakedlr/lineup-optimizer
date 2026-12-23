@@ -45,11 +45,12 @@ afterEach(() => {
 const overview = () => screen.getByRole('region', { name: 'Overview' })
 const rows = () => within(overview()).getAllByRole('link')
 const detail = (name: string) => screen.getByRole('region', { name })
+const fetchedNow = () => ({ saved_at: new Date().toISOString(), projections: 11, source: 'fetched' as const })
 const platforms = (over: Partial<PlatformReport>[]): Report => ({
   ...bothReport,
   platforms: [
-    { ...entry, ...over[0] },
-    { ...sleeperEntry, ...over[1] },
+    { ...entry, board: fetchedNow(), ...over[0] },
+    { ...sleeperEntry, board: fetchedNow(), ...over[1] },
   ],
 })
 
@@ -91,6 +92,13 @@ describe('Overview rows', () => {
     expect(rows()[1]).toHaveTextContent(/2 legs priced · board uploaded just now$/)
   })
 
+  it("says how old a platform's board is when it was already old when the run began", async () => {
+    const saved_at = new Date(Date.now() - 5 * 3600_000).toISOString()
+    await ran(platforms([{}, { board: { saved_at, projections: 11, source: 'fetched' } }]))
+    expect(within(rows()[0]).getByText('board fetched 5 h ago')).toHaveClass('warn')
+    expect(rows()[1]).not.toHaveTextContent(/board/)
+  })
+
   it('lists the platforms a run will price before the first one', async () => {
     stub()
     render(<App />)
@@ -99,7 +107,7 @@ describe('Overview rows', () => {
   })
 
   it('says a platform picked since was not in the run', async () => {
-    await ran({ ...bothReport, platforms: [entry] })
+    await ran({ ...bothReport, settings: { ...bothReport.settings, platforms: ['prizepicks'] }, platforms: [entry] })
     expect(rows()[1]).toHaveTextContent(/^Sleeper.*Not in this run/)
   })
 })
@@ -145,7 +153,13 @@ describe('The open platform', () => {
     await userEvent.upload(within(detail('PrizePicks')).getByLabelText('Choose board file'), new File(['{}'], 'b.json', { type: 'application/json' }))
     expect(await screen.findByText('Uploaded just now')).toBeInTheDocument()
     expect(detail('PrizePicks')).toBeInTheDocument()
-    expect(rows().map((r) => r.textContent)).toEqual([expect.stringMatching(/^Sleeper/), expect.stringMatching(/^PrizePicks.*Not in this run/)])
+    expect(rows().map((r) => r.textContent)).toEqual([expect.stringMatching(/^Sleeper/), expect.stringMatching(/^PrizePicks.*New board: run again/)])
+  })
+
+  it('opens as usual on a hash that cannot be read', async () => {
+    history.replaceState(null, '', '#%')
+    await ran()
+    expect(detail('Sleeper')).toBeInTheDocument()
   })
 
   it('ignores a platform the URL names that is not on the page', async () => {
@@ -188,6 +202,42 @@ describe('A platform that pays each pick its own multiplier', () => {
     await ran()
     const type = within(detail('Sleeper')).getByRole('group', { name: 'Slip type' })
     expect(within(type).getAllByRole('button').map((b) => b.textContent)).toEqual(['All', 'Max', 'Flex'])
+  })
+})
+
+describe('Edge against', () => {
+  const slips = () => within(screen.getByLabelText('Edge against')).getAllByRole('option').map((o) => o.textContent)
+
+  it('offers the slips the chosen platforms have, each by the names of those that have it', async () => {
+    server.state.settings.ref_slip = 'power7'
+    stub()
+    render(<App />)
+    const group = await screen.findByRole('group', { name: 'Platforms' })
+    expect(slips()).toContain('Power 3 / Max 3')
+    expect(slips()).toContain('Max 7')
+    expect(screen.getByLabelText('Edge against')).toHaveDisplayValue('Max 7')
+    await userEvent.click(within(group).getByRole('button', { name: 'Sleeper' }))
+    expect(slips()).not.toContain('Power 7')
+    expect(screen.getByLabelText('Edge against')).toHaveDisplayValue('Lowest break-even (auto)')
+  })
+})
+
+describe('The board fetched on opening', () => {
+  const fetches = (fetched: ReturnType<typeof stub>) => fetched.mock.calls.filter(([url]) => url === '/api/boards/prizepicks/fetch').length
+
+  it("is left alone, holding nothing, while PrizePicks isn't chosen, and fetched once it is", async () => {
+    server.state.settings.platforms = ['sleeper']
+    const fetched = stub(bothReport, {
+      'GET /api/boards': () => savedBoards(null),
+      'POST /api/boards/prizepicks/fetch': () => Response.json({ saved_at: new Date().toISOString(), projections: 12, source: 'fetched' }),
+    })
+    render(<App />)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Run' })).toBeEnabled())
+    expect(fetches(fetched)).toBe(0)
+    await userEvent.click(within(screen.getByRole('group', { name: 'Platforms' })).getByRole('button', { name: 'PrizePicks' }))
+    await waitFor(() => expect(fetches(fetched)).toBe(1))
+    await userEvent.click(within(screen.getByRole('group', { name: 'Leagues' })).getByRole('button', { name: 'MLB' }))
+    expect(fetches(fetched)).toBe(1)
   })
 })
 

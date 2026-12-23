@@ -47,10 +47,15 @@ def count(payload: dict) -> int:
     return len(payload["lines"])
 
 
+def _names(data) -> bool:
+    """Whether an answer for a league's names has any: {id: player}."""
+    return isinstance(data, dict) and bool(data) and all(isinstance(p, dict) for p in data.values())
+
+
 def _get(http: Http, url: str, kind: type, kept: float | None = None):
     """The JSON at `url`, which must be a `kind`. A refusal is final (ADR 0005): never retried."""
     try:
-        raw = (http.get_kept(url, kept) if kept else http.get_bytes(url, refusal_is_final=True))
+        raw = (http.get_kept(url, kept, _names) if kept else http.get_bytes(url, refusal_is_final=True))
         data = json.loads(raw)
     except (FetchError, RunCancelled):
         raise
@@ -69,6 +74,13 @@ def _name(player: dict) -> str:
 
 def fetch(http: Http) -> dict:
     """The board, fresh: {"lines": markets, "games": {id: game}, "players": {league: {id: name}}}. Raises FetchError."""
+    try:
+        return _fetch(http)
+    except (KeyError, TypeError, AttributeError, ValueError) as e:
+        raise FetchError(f"its feed changed shape ({type(e).__name__}: {e})") from e
+
+
+def _fetch(http: Http) -> dict:
     lines = [{**{k: m.get(k) for k in MARKET}, "options": [{k: o.get(k) for k in OPTION} for o in m["options"]]}
              for m in _get(http, LINES, list) if m.get("sport") in LEAGUES]
     wanted = {m["game_id"] for m in lines}
@@ -93,6 +105,13 @@ def _abbreviation(team) -> str:
     return (team.get("team") if isinstance(team, dict) else team) or ""
 
 
+def _number(value) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def parse(
     payload: dict, cfg: Config, sports: list[str], now: datetime, hours: float
 ) -> tuple[list[PlatformLine], list[PromoLeg]]:
@@ -104,7 +123,8 @@ def parse(
             continue
         options = [o for o in market["options"]
                    if o.get("status") == "active" and o.get("game_status") == "pre_game" and o.get("line_type") == "normal"
-                   and o.get("outcome") in ("over", "under")]
+                   and o.get("outcome") in ("over", "under")
+                   and _number(o.get("payout_multiplier")) and _number(o.get("outcome_value")) is not None]
         if not options:
             continue
         game = payload["games"].get(market["game_id"])

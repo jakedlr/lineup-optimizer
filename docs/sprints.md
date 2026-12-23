@@ -692,4 +692,17 @@ one that wasn't used.
 - [x] `board.json` moves to `boards/prizepicks.json`, and an old `latest.json` still opens
 - [x] `./getOdds --platform sleeper` and `--board PLATFORM=PATH` work; PrizePicks alone stays the CLI's default
 - [x] The overview, with a platform's detail below it (desktop) or in its place (phone), signed off from screenshots
-- [ ] README, DESIGN and the page's title updated; review done, fixes in a second commit
+- [x] README, DESIGN and the page's title updated; review done, fixes in a second commit
+
+**Notes**
+- The review found nine bugs, each fixed behind a failing test. Most let one platform spoil another: a feed that changed
+  shape, or a promo leg no book prices, now fails its own platform only. A bad answer for player names is never kept.
+- `/api/options` lists each platform's reference slips. The page offers what the chosen platforms have; a saved slip none
+  of them offers gives way to the lowest break-even, while the CLI refuses it (and a `--size` or `--payouts` that can't
+  apply).
+- The overview says how old a board is when the run didn't fetch it. The page fetches the PrizePicks board on opening only
+  when PrizePicks is chosen.
+- A slip that could pass its payout cap says so in the platform's warnings. Lines with no start time stay unpriced:
+  matching them by teams and date isn't built, as every game seen was in the picker.
+- Live check, 2026-12-23, both platforms, next 48 hours: PrizePicks 1,018 legs, best Flex 5 at -1.7%; Sleeper 1,296 legs,
+  best Flex 5 at -2.2%.

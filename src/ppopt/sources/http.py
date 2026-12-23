@@ -257,16 +257,17 @@ class Http:
         self._tick("")
         return body
 
-    def get_kept(self, url: str, max_age: float) -> bytes:
+    def get_kept(self, url: str, max_age: float, usable=lambda data: True) -> bytes:
         """The body at `url`, kept for `max_age` seconds apart from the odds cache (so fresh odds don't fetch it
-        again): for what hardly changes, such as player names. When fetching it again fails, the old copy does;
-        a refusal is final, copy or not."""
+        again): for what hardly changes, such as player names. When fetching it again fails, or its JSON isn't
+        `usable`, the old copy does; a refusal is final, copy or not."""
         path = self.cache_dir / "kept" / self._cache_path(url).name
         if path.exists() and time.time() - path.stat().st_mtime < max_age:
             return path.read_bytes()
         try:
             body = self.get_bytes(url, refusal_is_final=True)
-            json.loads(body)
+            if not usable(json.loads(body)):
+                raise FetchError(f"unexpected answer from {url}")
         except Refused:
             raise
         except (FetchError, ValueError, OSError):

@@ -159,3 +159,28 @@ def test_settings_saved_before_there_were_platforms_cover_all_of_them(tmp_path):
         {"sports": ["NBA"], "stake": 25.0, "hours": 12, "devig": "shin", "ref_slip": "flex6"}))
     settings = app(tmp_path).get("/api/settings").json()
     assert settings["platforms"] == ["prizepicks", "sleeper"] and settings["stake"] == 25.0
+
+
+def test_each_platform_lists_the_reference_slips_it_offers(tmp_path):
+    offered = {p["id"]: p["ref_slips"] for p in app(tmp_path).get("/api/options").json()["platforms"]}
+    assert "power8" in offered["sleeper"] and "power8" not in offered["prizepicks"]
+    assert "flex2" in offered["prizepicks"] and "flex2" not in offered["sleeper"]
+
+
+@pytest.mark.parametrize("platform, ref_slip", [("prizepicks", "power8"), ("sleeper", "flex2")])
+def test_a_reference_slip_no_chosen_platform_offers_gives_the_lowest_break_even(tmp_path, platform, ref_slip):
+    client = app(tmp_path)
+    auto = client.post("/api/run", json={"platforms": [platform]}).json()
+    got = client.post("/api/run", json={"platforms": [platform], "ref_slip": ref_slip})
+    assert got.status_code == 200
+    assert entry(got.json(), platform)["ref_slip"] == entry(auto, platform)["ref_slip"]
+
+
+def test_a_reader_that_breaks_fails_its_own_platform_only(tmp_path):
+    def broken(progress):
+        raise KeyError("options")
+
+    client = app(tmp_path, sleeper=broken)
+    report = client.post("/api/run", json=BOTH).json()
+    assert entry(report, "prizepicks")["status"] == "ok"
+    assert entry(report, "sleeper")["status"] == "failed" and "KeyError" in entry(report, "sleeper")["reason"]

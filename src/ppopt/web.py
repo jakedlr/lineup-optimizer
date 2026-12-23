@@ -327,15 +327,20 @@ def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None
     @app.get("/api/options")
     def options() -> dict:
         known = platforms()
-        offered = {(t, n) for p in known.values() for t, sizes in p.payout_model_at(root).table.items() for n in sizes}
+        slips = {p.id: {(t, n) for t, sizes in p.payout_model_at(root).table.items() for n in sizes}
+                 for p in known.values()}
+
+        def listed(offered) -> list[str]:
+            return [f"{t}{n}" for t, n in sorted(offered, key=lambda slip: (slip[0] != "power", slip[1]))]
+
         return {
             "sports": cli.SPORTS,
             "devig": list(PRICING_METHODS),
-            "ref_slips": [f"{t}{n}" for t, n in sorted(offered, key=lambda slip: (slip[0] != "power", slip[1]))],
+            "ref_slips": listed(set().union(*slips.values())),
             "defaults": {**default_settings(), "platforms": list(known)},
             # app_url: where to save a board by hand when the fetch fails, null where it can't be.
             "platforms": [{"id": p.id, "name": p.name, "slip_names": p.slip_names, "promos": p.promos,
-                           "app_url": p.adapter.APP_URL} for p in known.values()],
+                           "ref_slips": listed(slips[p.id]), "app_url": p.adapter.APP_URL} for p in known.values()],
         }
 
     settings_path = data_dir / SETTINGS

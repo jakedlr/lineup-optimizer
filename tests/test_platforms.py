@@ -71,3 +71,8 @@ def test_the_page_is_told_what_is_wrong_with_the_platforms_file(tmp_path):
     root = root_with_overrides(tmp_path, platforms={"prizepicks": {**PRIZEPICKS, "payout_model": "raffle"}})
     answer = TestClient(create_app(static_dir=tmp_path, data_dir=tmp_path / "data", root=root)).get("/api/options")
     assert answer.status_code == 500 and "unknown payout model 'raffle'" in answer.json()["detail"]
+
+
+def test_an_override_from_before_promos_were_recorded_still_prices_prizepicks_promos(tmp_path):
+    old = {k: v for k, v in PRIZEPICKS.items() if k != "promos"}
+    assert load_platforms(root_with_overrides(tmp_path, platforms={"prizepicks": old}))["prizepicks"].promos
