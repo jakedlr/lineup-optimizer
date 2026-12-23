@@ -189,7 +189,7 @@ Payout models are defined in §5.
   - **NBA and NHL: yes.** Eleven NBA props, bar moves the feed's timestamps explain, and twelve of twelve NHL props.
   - **NFL: no, for every stat FanDuel and DraftKings also price.** Rushing yards, receiving yards, receptions and passing
     touchdowns: 0 of 16 matched within a minute of the screenshots. Passing yards: 0 of 4, twice. Rush + receiving touchdowns: 0 of 2.
-    Lines were off by at most a yard at 14:23 and multipliers by up to 0.17; Love's passing yards by two yards at 13:41.
+    Lines were off by at most a yard at 14:23 and multipliers by up to 0.13; Love's passing yards by two yards at 13:41.
     Fantasy points (3) and targets (2) did match. `passing_yards` for Stroud matched on an earlier slip.
   - The cause isn't known. Ruled out: caching, a feed that is merely late, leaving out `dynamic` or adding `first_sport` / `sports[]`,
     and the `eg=15.control` / `15.treatment` test-group parameter. `lines/v1/nfl` is a 404. No public reader found sends anything else.
