@@ -18,6 +18,16 @@ architecture is in `docs/adr/0001-web-app-single-container.md`.
 | 9 | Auto runs | Settings live on the server; auto runs on the quarter hour survive restarts; a failed board fetch switches them off; the page shows the latest run's report |
 | 10 | ntfy alerts | Topic setup (own or random, check, test); medium and high alert tiers with adjustable edge and leg count; repeats drop to priority 1; a failed board fetch alerts at priority 4 |
 | 11 | UX/UI pass | Review against the laws of UX with taste-skill and Emil Kowalski's skills, keeping achromatic-ledger; major changes signed off from before/after screenshots |
+| 13 | The platform seam, and probes | PrizePicks runs through the seam unchanged; every platform's feed and payout rule is confirmed or marked |
+| 14 | Sleeper, and the overview | One run compares two platforms; either can fail alone |
+| 15 | Dabble | All-In and Hedge slips from its feed, asked gently |
+| 16 | Underdog | Champions slips, labelled estimated |
+| 17 | ParlayPlay | Rumble slips from its feed, or moved to the slip check |
+| 18 | Slip check | A typed slip from any platform gets an EV |
+| 19 | Betr by upload | A browser-saved board prices; no token is ever stored |
+| 20 | A promo per platform | Different promos on two platforms in one run |
+| 21 | Auto runs and alerts across platforms | Alerts name the platform; one failure doesn't stop auto runs |
+| 22 | Polish and hardening | UX review done; all platforms fresh in under 45 s |
 
 ## Sprint 0: Tooling and walking skeleton
 

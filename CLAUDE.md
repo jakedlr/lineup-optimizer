@@ -1,8 +1,9 @@
-# PrizePicks EV Optimizer
+# Lineup EV Optimizer
 
 One engine (`src/ppopt/`) behind two front doors: the `./getOdds` CLI and a FastAPI + React app shipped as one
 Docker image. Terms follow `GLOSSARY.md`; the architecture is `docs/adr/0001-web-app-single-container.md`; the build
-log and each sprint's done criteria are in `docs/sprints.md`.
+log and each sprint's done criteria are in `docs/sprints.md`. Platforms are described in `platforms.json` and ADR
+0004; the expansion plan is `EXPANSION.md`.
 
 ## Skills
 
@@ -19,6 +20,8 @@ These come from external repos (install steps: README → References). Reach for
   may fade.
 - **Domain terms, `GLOSSARY.md`, or an ADR**: `mattpocock-skills:domain-modeling`.
 - **Planning a sprint or stress-testing a design**: `mattpocock-skills:grilling`.
+- **Engine or API code**: `mattpocock-skills:tdd`.
+- **End of a sprint**: `mattpocock-skills:code-review`.
 - **Editing this file or another agent-facing doc**: `mattpocock-skills:writing-for-agents`.
 
 ## Working here
@@ -35,3 +38,7 @@ These come from external repos (install steps: README → References). Reach for
   `main` (no branches in this project).
 - Live sportsbook feeds drift. Before changing `books.json` because a market looks missing, check the market's
   parent category: next-day props are often simply not posted yet, and the run's warnings say so.
+- Platform feeds are read without accounts and without getting past bot checks (ADR 0005). A 403 is an answer.
+- Payout figures in `platforms.json` carry the date they were last checked against the app. Recheck before trusting an
+  EV that looks too good.
+- `tools/probe.py` looks at a platform's live feed. Use it before changing an adapter because a line looks missing.
