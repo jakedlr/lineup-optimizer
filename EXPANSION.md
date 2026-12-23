@@ -257,14 +257,16 @@ Payout models are defined in §5.
     NHL ladder has four same-game pairs and no adjustment. The NBA ladder fits from six picks on only with one: about 0.88
     on Flex for White with Miller, about 0.988 on Standard for the seventh pick. These are fitted, not published. Our slips
     hold one leg per game, so they don't need it.
-  - **Still needed** [probe]: one NBA slip of six picks from different games, to show the NBA gap is only that.
+  - **A second NBA ladder**, two to six picks, every one from a different game: all 14 figures match to the last digit from the
+    feed's modifiers (1.0, 0.91, 1.04, 1.0, 1.0, 1.05). Standard 3.18, 6.15, 11.35, 18.92, 34.78; Flex 3.07 / 1.13,
+    6.81 / 1.45, 9.46 / 2.60, 24.84 / 2.83 / 0.27. So the first NBA ladder's gap comes with its same-game picks.
 - **The multiplier on the app's pick buttons** is `options[].odds.fantasy.decimal` on NHL (15 of 15) [probe]. On NBA it
-  wasn't: Antetokounmpo's under showed 1.71x where the feed had 1.87, though the payouts used the feed's modifiers. Price
+  wasn't, on either ladder: George's under showed 1.71x where the feed had 1.94, though the payouts used the feed's modifiers. Price
   from `payout_multiplier`; don't show the button figure until this is explained.
 - **Lines** [probe]: all sixteen on the two ladders' screens match the feed, and all eight NHL modifiers.
   On NBA, five hadn't changed since, and their modifiers fit.
 - **Champions is a pool:** you're paid your share of the winning points, and the help pages describe one point as worth
-  about a dollar ("generally" $1). So payout ≈ stake × base × modifiers × **payout factor**. Default 0.95: a guess, editable, always
+  about a dollar ("generally" $1). So payout ≈ stake × base × modifiers × **payout factor**. Default 0.95: a guess (the user has no settled entries to measure it with), editable, always
   labelled *estimated*. Only settled entries can measure it: what a winning entry paid over what it showed.
 - **Rules:** 2–8 picks, at least two teams, $1 least.
 - **Stats:** NFL `passing_yds, passing_tds, passing_att, passing_comps, passing_ints, rushing_yds, rushing_att,

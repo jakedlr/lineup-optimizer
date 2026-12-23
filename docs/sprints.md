@@ -637,7 +637,7 @@ folded or compacted.
 - [x] An unknown payout model is refused by name; a `config/platforms.json` override is used
 - [x] `EXPANSION.md` §3 updated; fixtures trimmed for the platforms that answered
 - [x] Underdog's payout rule matches the user's app (2026-12-23): every size and tier of an NHL ladder, 22 figures,
-      from the feed's own modifiers. One NBA slip is still to check (Sprint 15)
+      and an NBA one, 14 figures, from the feed's own modifiers
 - [x] Sleeper's payout rule: settled (2026-12-23), and it passed a test ladder it wasn't fitted to
 - [ ] Sleeper's feed matches the app: yes for NBA and NHL, **no for NFL** (0 of 16 props), cause unknown
 
