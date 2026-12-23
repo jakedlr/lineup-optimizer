@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { Options } from './api'
 import { dayClock } from './format'
 import type { Problem, Settings } from './settings'
@@ -25,7 +25,37 @@ function Check() {
   )
 }
 
-const refLabel = (r: string) => `${r.startsWith('power') ? 'Power' : 'Flex'} ${r.slice(-1)}`
+/** A reference slip as the chosen platforms name it: "Power 3", "Max 3", or "Power 3 / Max 3" over both. */
+function refLabel(r: string, options: Options, chosen: string[]) {
+  const names = options.platforms.filter((p) => chosen.includes(p.id)).map((p) => p.slip_names[r.slice(0, -1)])
+  return [...new Set(names)].map((n) => `${n} ${r.slice(-1)}`).join(' / ')
+}
+
+/** Chips that switch on and off, any number at once. */
+function Chips({ label, options, on, onToggle, describedBy, children }: {
+  label: string
+  options: { value: string; label: string }[]
+  on: string[]
+  onToggle: (v: string) => void
+  describedBy?: string
+  children?: ReactNode
+}) {
+  const id = useId()
+  return (
+    <div className="leagues">
+      <span id={id}>{label}</span>
+      <div className="chips" role="group" aria-labelledby={id} aria-describedby={describedBy}>
+        {options.map((o) => (
+          <button key={o.value} type="button" className="chip" aria-pressed={on.includes(o.value)} onClick={() => onToggle(o.value)}>
+            {on.includes(o.value) && <Check />}
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {children}
+    </div>
+  )
+}
 
 export function SettingsPanel({ options, settings, onChange, saveError, savedAt, problem }: Props) {
   const id = useId()
@@ -60,13 +90,9 @@ export function SettingsPanel({ options, settings, onChange, saveError, savedAt,
     })
   }
 
-  const toggle = (sport: string) =>
-    set(
-      'sports',
-      settings.sports.includes(sport)
-        ? settings.sports.filter((s) => s !== sport)
-        : options.sports.filter((s) => s === sport || settings.sports.includes(s)),
-    )
+  /** Switch one of `all` on or off, keeping the engine's order. */
+  const toggle = (key: 'platforms' | 'sports', all: string[]) => (v: string) =>
+    set(key, all.filter((x) => (x === v ? !settings[key].includes(x) : settings[key].includes(x))))
 
   return (
     <section className="settings" aria-labelledby="settings-h">
@@ -81,24 +107,24 @@ export function SettingsPanel({ options, settings, onChange, saveError, savedAt,
         )}
       </div>
       <div className="settings-row">
-        <div className="leagues">
-          <span id="leagues-label">Leagues</span>
-          <div className="chips" role="group" aria-labelledby="leagues-label" aria-describedby={fault('sports')['aria-describedby']}>
-            {options.sports.map((s) => (
-              <button
-                key={s}
-                type="button"
-                className="chip"
-                aria-pressed={settings.sports.includes(s)}
-                onClick={() => toggle(s)}
-              >
-                {settings.sports.includes(s) && <Check />}
-                {s}
-              </button>
-            ))}
-          </div>
+        <Chips
+          label="Platforms"
+          options={options.platforms.map((p) => ({ value: p.id, label: p.name }))}
+          on={settings.platforms}
+          onToggle={toggle('platforms', options.platforms.map((p) => p.id))}
+          describedBy={fault('platforms')['aria-describedby']}
+        >
+          {note('platforms')}
+        </Chips>
+        <Chips
+          label="Leagues"
+          options={options.sports.map((s) => ({ value: s, label: s }))}
+          on={settings.sports}
+          onToggle={toggle('sports', options.sports)}
+          describedBy={fault('sports')['aria-describedby']}
+        >
           {note('sports')}
-        </div>
+        </Chips>
 
         <div className="field stake">
           <label htmlFor={`${id}-stake-input`}>Stake</label>
@@ -152,7 +178,7 @@ export function SettingsPanel({ options, settings, onChange, saveError, savedAt,
               <option value="">Lowest break-even (auto)</option>
               {options.ref_slips.map((r) => (
                 <option key={r} value={r}>
-                  {refLabel(r)}
+                  {refLabel(r, options, settings.platforms)}
                 </option>
               ))}
             </select>
@@ -201,6 +227,14 @@ export function SettingsPlaceholder() {
         </h2>
       </div>
       <div className="settings-row" aria-hidden="true">
+        <div className="leagues">
+          <span>Platforms</span>
+          <div className="chips">
+            {[0, 1].map((i) => (
+              <span key={i} className="ph ph-chip" data-wide="" />
+            ))}
+          </div>
+        </div>
         <div className="leagues">
           <span>Leagues</span>
           <div className="chips">

@@ -1,16 +1,18 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { Report } from './api'
-import { ReportView } from './ReportView'
+import { ReportHead, ReportView } from './ReportView'
 import { entry, leg, report, reportWith } from './test/fixtures'
 
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString()
 
 function view(r: Report = report, extra: Partial<Parameters<typeof ReportView>[0]> = {}) {
   return render(
-    <ReportView report={r} entry={r.platforms[0]} label="Run · 09:53" at={minutesAgo(0)} top={25} slipType="all" slipSize="all" onFilter={() => {}} {...extra} />,
+    <ReportView entry={r.platforms[0]} top={25} slipType="all" slipSize="all" onFilter={() => {}} {...extra} />,
   )
 }
+
+const head = (r: Report = report, at = minutesAgo(0)) => render(<ReportHead report={r} label="Run · 09:53" at={at} />)
 
 const legsRegion = () => screen.getByRole('region', { name: /top legs/i })
 
@@ -35,23 +37,21 @@ describe('Best Slips money', () => {
 })
 
 describe('Report head', () => {
-  it('says "worst-case devig" and leaves out "cash" when there is no promotion', () => {
-    view({ ...report, settings: { ...report.settings, devig: 'worst', stake: 1000 } })
-    const head = screen.getByText(/worst-case devig/)
-    expect(head).toHaveTextContent('$1,000 stake · worst-case devig · NFL, NBA, NHL, MLB · next 24 h')
-    expect(head).not.toHaveTextContent(/cash/)
+  it('says the settings the whole run was made with', () => {
+    head({ ...report, settings: { ...report.settings, devig: 'worst', stake: 1000 } })
+    expect(screen.getByText(/worst-case devig/)).toHaveTextContent('$1,000 stake · worst-case devig · NFL, NBA, NHL, MLB · next 24 h')
   })
 
-  it('names a promotion and any other devig method', () => {
-    view({ ...reportWith({ promo: 'bonus' }), settings: { ...report.settings, devig: 'shin' } })
-    expect(screen.getByText(/bonus · shin devig/)).toBeInTheDocument()
+  it('names any other devig method', () => {
+    head({ ...report, settings: { ...report.settings, devig: 'shin' } })
+    expect(screen.getByText(/shin devig/)).toBeInTheDocument()
   })
 
   it('shows how old the run is, flagged once it is stale', () => {
-    const { unmount } = view(report, { at: minutesAgo(12) })
+    const { unmount } = head(report, minutesAgo(12))
     expect(screen.getByText('12 min ago')).not.toHaveClass('warn')
     unmount()
-    view(report, { at: minutesAgo(45) })
+    head(report, minutesAgo(45))
     expect(screen.getByText('45 min ago')).toHaveClass('warn')
   })
 
@@ -65,7 +65,7 @@ describe('Report head', () => {
   it('marks the report shown on opening, which arrives without a fade', () => {
     const { container, rerender } = view(report, { opened: true })
     expect(container.querySelector('.report')).toHaveAttribute('data-opened')
-    rerender(<ReportView report={report} entry={entry} label="Run · 09:53" at={minutesAgo(0)} top={25} slipType="all" slipSize="all" onFilter={() => {}} />)
+    rerender(<ReportView entry={entry} top={25} slipType="all" slipSize="all" onFilter={() => {}} />)
     expect(container.querySelector('.report')).not.toHaveAttribute('data-opened')
   })
 })

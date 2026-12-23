@@ -17,6 +17,41 @@ export function freshBoard(): Buffer {
   return Buffer.from(JSON.stringify(board))
 }
 
+/**
+ * A Sleeper board of three NBA games two hours from now: Embiid, Cunningham and Tatum, whom the canned odds price, and
+ * a double-double, which nothing does. Each side pays its own multiplier.
+ */
+export function sleeperBoard(): Buffer {
+  const start_time = Date.now() + 2 * 3600_000
+  const market = (id: string, game_id: string, wager_type: string, value: number, over: string, under?: string) => ({
+    sport: 'nba',
+    subject_id: id,
+    game_id,
+    wager_type,
+    status: 'active',
+    options: Object.entries({ over, under }).flatMap(([outcome, payout_multiplier]) =>
+      payout_multiplier
+        ? [{ outcome, payout_multiplier, outcome_value: value, status: 'active', game_status: 'pre_game', line_type: 'normal' }]
+        : [],
+    ),
+  })
+  const game = (...teams: string[]) => ({ status: 'pre_game', start_time, teams })
+  return Buffer.from(
+    JSON.stringify({
+      lines: [
+        market('1', 'g1', 'pts_reb_ast', 35.5, '2.05', '1.62'),
+        market('2', 'g2', 'points', 24.5, '1.78', '1.78'),
+        market('3', 'g3', 'points', 27.5, '1.72', '1.86'),
+        market('2', 'g2', 'double_double', 0.5, '3.10'),
+      ],
+      games: { g1: game('CLE', 'PHI'), g2: game('DET', 'ATL'), g3: game('BOS', 'NYK') },
+      players: { nba: { 1: 'Joel Embiid', 2: 'Cade Cunningham', 3: 'Jayson Tatum' } },
+    }),
+  )
+}
+
+export const SLEEPER_FEED = new URL('sleeper.json', FEED_DIR)
+
 /** The partner feed serves the fresh fixture board. Written aside and renamed, so a fetch never reads half of it. */
 export function writeFeed(feed: URL = FEED, board: () => Buffer = freshBoard) {
   mkdirSync(new URL('./', feed), { recursive: true })

@@ -3,7 +3,7 @@ import { expect, run, test } from './test.ts'
 test.use({ viewport: { width: 375, height: 800 } })
 
 test('the report fits a phone without sideways scrolling', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#prizepicks')
   await run(page)
   await expect(page.getByRole('region', { name: 'Top Legs' })).toBeVisible()
   await page.getByText('Show lines').click()

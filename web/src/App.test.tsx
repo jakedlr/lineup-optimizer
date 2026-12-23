@@ -39,7 +39,7 @@ describe('App shell', () => {
   it('names the app', () => {
     stub({ 'GET /api/boards': noBoard })
     render(<App />)
-    expect(screen.getByRole('heading', { level: 1, name: /prizepicks ev optimizer/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: /lineup ev optimizer/i })).toBeInTheDocument()
   })
 
   it('reports the engine online when its status polls are answered', async () => {
@@ -751,9 +751,9 @@ describe('Run progress', () => {
   // Sprint 11 review: this page's own run counted from when Run was pressed, even once the server named it.
   it("counts the wait from the server's start time once the server names this page's run", async () => {
     const { run } = await start()
-    await screen.findByText(/waiting for prizepicks · 0:0\d/i)
+    await screen.findByText(/waiting for an answer · 0:0\d/i)
     run.event({ type: 'run', id: 'own1', started_by: 'manual', started_at: new Date(Date.now() - 40_000).toISOString() })
-    expect(await screen.findByText(/waiting for prizepicks · 0:4\d/i, {}, { timeout: 2500 })).toBeInTheDocument()
+    expect(await screen.findByText(/waiting for an answer · 0:4\d/i, {}, { timeout: 2500 })).toBeInTheDocument()
     run.close()
   })
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import {
   ApiError,
   fetchBoard,
@@ -12,7 +12,7 @@ import {
   watchRun,
   type AlertOutcome,
   type AutoState,
-  type BoardInfo,
+  type Boards,
   type Report,
   type RunHead,
   type StartedBy,
@@ -22,8 +22,9 @@ import { AlertsPanel } from './AlertsPanel'
 import { AutoRunsSwitch, NextRun } from './AutoRunsSwitch'
 import { BoardPanel } from './BoardPanel'
 import { clock, minutesSince, runLabel, sentence, STALE_MINUTES } from './format'
-import { ReportView } from './ReportView'
-import { PromoPanel, PromoPlaceholder } from './PromoPanel'
+import { Overview, overviewRows } from './Overview'
+import { ReportHead, ReportView } from './ReportView'
+import { PromoPanel } from './PromoPanel'
 import { advance, type Shown } from './progress'
 import { RunProgressBar } from './RunProgressBar'
 import { RunToast } from './RunToast'
@@ -34,6 +35,7 @@ import { sendSystemNotice } from './systemNotify'
 import { applyTheme, loadTheme, watchSystemTheme, type Theme } from './theme'
 import { useRunNotifier } from './useRunNotifier'
 import { useAlertSettings } from './useAlertSettings'
+import { namePlatform, usePlatformHash } from './usePlatformHash'
 import { useRunSettings } from './useRunSettings'
 import { useServerStatus, type Engine, type StatusHandler } from './useServerStatus'
 
@@ -92,14 +94,31 @@ const heldFor = (run: RunHead) =>
 /** What the page says of its own run when the server stopped it after this page's stream to it dropped. */
 const STOPPED = 'the run was stopped: this page lost its connection to it'
 
-/** The platform the page shows, until its overview lists them all. */
-const SHOWN = 'prizepicks'
+/**
+ * Opening a platform, or going back, keeps the reader's place: what opened is brought into view if it isn't, and on a
+ * phone, where the detail and the overview take each other's place, focus goes to the one that is now there.
+ */
+function useFollowChoice(root: RefObject<HTMLElement | null>, chosen: string | null) {
+  const was = useRef(chosen)
+  useLayoutEffect(() => {
+    const before = was.current
+    if (before === chosen) return
+    was.current = chosen
+    const row = (id: string | null) => root.current?.querySelector<HTMLElement>(`.overview-row[href="#${id}"]`) ?? null
+    const heading = root.current?.querySelector<HTMLElement>('.detail-head h2') ?? null
+    const drawn = (el: HTMLElement | null) => !!el && el.getClientRects().length > 0
+    const swapped = drawn(row(chosen ?? before)) !== drawn(heading)
+    const now = chosen ? heading : row(before)
+    if (swapped) now?.focus({ preventScroll: true })
+    if (chosen || swapped) now?.scrollIntoView?.({ block: 'nearest' })
+  }, [root, chosen])
+}
 
 function App() {
-  const [board, setBoard] = useState<BoardInfo | null | undefined>(undefined)
+  const [boards, setBoards] = useState<Boards | undefined>(undefined)
   const [uploading, setUploading] = useState(false)
-  const [fetching, setFetching] = useState(false)
-  const [fetchError, setFetchError] = useState<string | null>(null)
+  const [fetching, setFetching] = useState<string | null>(null) // the platform whose board is being fetched, outside a run
+  const [fetchErrors, setFetchErrors] = useState<Record<string, string>>({}) // why a platform's last such fetch failed
   const [going, setGoing] = useState<Going | null>(null)
   // The report shown, with the run it came from; `opened` when it is the one the page opened on (it arrives unfaded).
   const [report, setReport] = useState<{ report: Report; by: StartedBy; at: string; id: string | null; opened: boolean } | null>(null)
@@ -115,7 +134,8 @@ function App() {
   const { options, settings, change, sync: syncSettings, loadError, saveError, savedAt } = useRunSettings()
   const alerts = useAlertSettings()
   const [noCache, setNoCache] = useState(false)
-  const [promotion, setPromotion] = useState<Promotion>(NO_PROMOTION) // PrizePicks', the one platform with promos
+  const [promos, setPromos] = useState<Record<string, Promotion>>({}) // by platform; one with none set has none
+  const [hash, closePlatform] = usePlatformHash()
   const [progress, setProgress] = useState<Shown | null>(null)
   const [auto, setAuto] = useState<AutoState | null>(null)
   const [autoError, setAutoError] = useState<string | null>(null)
@@ -151,7 +171,7 @@ function App() {
 
   const refreshBoard = () =>
     getBoards()
-      .then((saved) => setBoard(saved[SHOWN]))
+      .then(setBoards)
       .catch(() => {})
 
   const onStatus = useRef<StatusHandler>(() => {})
@@ -193,7 +213,7 @@ function App() {
       watched = h
       begin({ own: own && h.id === run.id, run: h }) // a run that began since the look is someone else's
     }
-    watchRun({ onRun, onProgress: (p) => setProgress((prev) => advance(prev, p)), onBoard: (p, b) => p === SHOWN && setBoard(b) }, ctrl.signal)
+    watchRun({ onRun, onProgress: (p) => setProgress((prev) => advance(prev, p)), onBoard: (p, b) => setBoards((all) => ({ ...all, [p]: b })) }, ctrl.signal)
       .then((next) => {
         if (ctrl.signal.aborted) return
         if (next) end(watched, { report: next })
@@ -265,52 +285,62 @@ function App() {
 
   useEffect(() => () => watching.current?.abort(), []) // leaving stops watching; the run goes on
 
+  // The platforms whose promo-leg picker needs a board before a run: every run fetches its own otherwise.
+  const picking = options?.platforms.filter((p) => p.promos).map((p) => p.id).join()
   useEffect(() => {
-    // StrictMode mounts twice in dev: results from the discarded mount are dropped, so only the kept one fetches the
+    if (picking === undefined) return
+    // StrictMode mounts twice in dev: results from the discarded mount are dropped, so only the kept one fetches a
     // board (back-to-back fetches get rate-limited by the partner feed).
     let live = true
-    // Every run fetches its own board; this one fills the promo-leg picker when there's no usable board yet.
-    const fetchNow = async () => {
-      setFetching(true)
+    const fetchNow = async (platform: string) => {
+      setFetching(platform)
       try {
-        const fresh = await fetchBoard(SHOWN)
-        if (live) setBoard(fresh)
+        const fresh = await fetchBoard(platform)
+        if (live) setBoards((all) => ({ ...all, [platform]: fresh }))
       } catch (e) {
-        if (live) setFetchError(message(e))
-      } finally {
-        if (live) setFetching(false)
+        if (live) setFetchErrors((all) => ({ ...all, [platform]: message(e) }))
       }
     }
     getBoards()
-      .then((all) => all[SHOWN])
-      .catch(() => null)
-      .then((saved) => {
+      .catch((): Boards => ({}))
+      .then(async (saved) => {
         if (!live) return
-        setBoard(saved)
-        if (!saved || minutesSince(saved.saved_at) > STALE_MINUTES) void fetchNow()
+        setBoards(saved)
+        for (const platform of picking.split(',').filter(Boolean)) {
+          const board = saved[platform]
+          if (live && (!board || minutesSince(board.saved_at) > STALE_MINUTES)) await fetchNow(platform)
+        }
+        if (live) setFetching(null)
       })
     return () => {
       live = false
     }
-  }, [])
+  }, [picking])
 
-  const asked = settings ? toRun(settings, noCache, { [SHOWN]: promotion }) : null
+  const asked = settings ? toRun(settings, noCache, Object.fromEntries((options?.platforms ?? []).filter((p) => p.promos).map((p) => [p.id, promos[p.id] ?? NO_PROMOTION]))) : null
   const problem = asked && isProblem(asked) ? asked : null
   const request = asked && !isProblem(asked) ? asked : null
   const held = going && !going.own && going.run ? heldFor(going.run) : null
   // A run fetches the board too; starting one mid-fetch would hit the partner feed right behind this one (HTTP 429).
-  const blocked = problem?.text ?? held ?? (fetching ? 'Fetching the board…' : null) ?? refused
+  const nameOf = (id: string) => options?.platforms.find((p) => p.id === id)?.name ?? id
+  const blocked = (problem && (problem.platform ? `${nameOf(problem.platform)}: ${problem.text}` : problem.text)) ?? held ?? (fetching ? 'Fetching the board…' : null) ?? refused
   const heldNote = !going?.own && blocked ? blocked : null
 
-  const upload = async (file: File) => {
+  const upload = async (platform: string, file: File) => {
     setUploading(true)
     setError(null)
     setFailure(null)
     try {
-      setBoard(await putBoard(SHOWN, file))
-      setFetchError(null) // the upload is the fallback for it
-      setReport(null) // a report from the old board no longer matches
-      setPromotion((p) => ({ ...p, legs: [] })) // promo legs were picked from the old board
+      const board = await putBoard(platform, file)
+      setBoards((all) => ({ ...all, [platform]: board }))
+      if (hash !== platform) namePlatform(platform) // stay on it: with its old result gone, another would be the best
+      setFetchErrors(({ [platform]: _, ...others }) => others) // the upload is the fallback for it
+      // Its part of a report from the old board no longer matches, and its promo legs were picked from that board.
+      setReport((was) => {
+        const kept = was?.report.platforms.filter((p) => p.id !== platform) ?? []
+        return was && kept.length ? { ...was, report: { ...was.report, platforms: kept } } : null
+      })
+      setPromos((all) => (all[platform] ? { ...all, [platform]: { ...all[platform], legs: [] } } : all))
     } catch (e) {
       setError(message(e))
     } finally {
@@ -325,7 +355,7 @@ function App() {
     setError(null)
     setFailure(null)
     setRefused(null)
-    setFetchError(null) // the run fetches again, and its report says if it had to fall back
+    setFetchErrors({}) // the run fetches again, and its report says if it had to fall back
     setProgress(null)
     const onRun = (h: RunHead) => {
       named = h
@@ -333,7 +363,7 @@ function App() {
       setNoCache(false) // fresh odds are for the run asked for, and the server has it now
     }
     try {
-      const next = await runReport(request, { onRun, onProgress: (p) => setProgress((prev) => advance(prev, p)), onBoard: (p, b) => p === SHOWN && setBoard(b) })
+      const next = await runReport(request, { onRun, onProgress: (p) => setProgress((prev) => advance(prev, p)), onBoard: (p, b) => setBoards((all) => ({ ...all, [p]: b })) })
       end(named, { report: next })
     } catch (e) {
       if (named && e instanceof RunFailed) end(named, { error: e.message, stopped: e.stopped })
@@ -379,13 +409,21 @@ function App() {
   // The report shown is no longer the latest word while a run is going, or once a newer run failed: it dims.
   const stale = !!going || !!failure
 
+  // The platforms: a row each, and the open one's promos, board and report. Opens on the best unless the URL names one.
+  const rows = options && settings ? overviewRows(report?.report.platforms ?? [], options.platforms, settings.platforms) : []
+  const chosen = rows.find((r) => r.id === hash)
+  const open = chosen ?? rows[0]
+  const openOption = options?.platforms.find((p) => p.id === open?.id)
+  const platformsRef = useRef<HTMLDivElement>(null)
+  useFollowChoice(platformsRef, chosen?.id ?? null)
+
   return (
     <main className="shell">
       <header className="top">
         <div className="brand">
           <SlipMark />
           <div>
-            <h1>PrizePicks EV Optimizer</h1>
+            <h1>Lineup EV Optimizer</h1>
             <p className="engine" data-state={status.engine} role="status">
               {ENGINE_LABEL[status.engine]}
             </p>
@@ -393,17 +431,7 @@ function App() {
         </div>
       </header>
 
-      <BoardPanel
-        board={board}
-        fetching={fetching}
-        fetchError={fetchError}
-        uploading={uploading}
-        locked={fetching || uploading || !!going}
-        appUrl={options?.platforms.find((p) => p.id === SHOWN)?.app_url ?? null}
-        onFile={upload}
-      />
-
-      {/* The setup, read before Run: what it runs, the promo for this entry, and where its alerts go. */}
+      {/* The setup, read before Run: what it runs, and where its alerts go. */}
       {options && settings ? (
         <SettingsPanel
           options={options}
@@ -415,19 +443,6 @@ function App() {
         />
       ) : (
         !loadError && <SettingsPlaceholder />
-      )}
-      {options && settings ? (
-        <PromoPanel
-          platform={SHOWN}
-          promotion={promotion}
-          onChange={setPromotion}
-          sports={settings.sports}
-          hours={positive(settings.hours)}
-          boardKey={board?.saved_at ?? null}
-          problem={problem}
-        />
-      ) : (
-        !loadError && <PromoPlaceholder />
       )}
       <AlertsPanel alerts={alerts} />
 
@@ -489,35 +504,82 @@ function App() {
         </p>
       )}
 
-      {!report && !going && (opened || status.missed) && (
-        <section className="report-empty" aria-label="No report yet">
-          <div className="block">
-            <h2>Best Slips</h2>
-            <p className="empty-box muted">Run builds the best Power and Flex slip of each size, one leg per game.</p>
-          </div>
-          <div className="block">
-            <h2>Top Legs</h2>
-            <p className="empty-box muted">Every line on the board priced against FanDuel and DraftKings, best edge first.</p>
-          </div>
-        </section>
-      )}
+      {options && settings && open && (report || going || opened || status.missed) && (
+        <div className="platforms" data-chosen={chosen ? '' : undefined} ref={platformsRef}>
+          <Overview rows={rows} open={open.id} ran={!!report} stale={stale} busy={!!going}>
+            {report && (
+              <ReportHead report={report.report} label={runLabel(report.by, report.at, stale)} at={report.at} alert={alertOf(report.id)} />
+            )}
+          </Overview>
 
-      {report && settings && (
-        <ReportView
-          key={report.id ?? report.at}
-          report={report.report}
-          entry={report.report.platforms[0]}
-          label={runLabel(report.by, report.at, stale)}
-          at={report.at}
-          stale={stale}
-          busy={!!going}
-          opened={report.opened}
-          alert={alertOf(report.id)}
-          top={count(settings.top) ?? DEFAULT_TOP}
-          slipType={settings.slipType}
-          slipSize={settings.slipSize}
-          onFilter={(f) => change({ ...settings, ...f })}
-        />
+          <section className="detail" aria-labelledby="detail-h">
+            <header className="detail-head">
+              <button type="button" className="link detail-back" onClick={closePlatform}>
+                All platforms
+              </button>
+              <h2 id="detail-h" tabIndex={-1}>
+                {open.name}
+              </h2>
+              {Object.entries(open.entry?.left_out ?? {}).map(([league, why]) => (
+                <p key={league} className="muted small">
+                  {league} left out: {why}.
+                </p>
+              ))}
+            </header>
+            {openOption?.promos && (
+              <PromoPanel
+                key={open.id}
+                platform={open.id}
+                promotion={promos[open.id] ?? NO_PROMOTION}
+                onChange={(p) => setPromos((all) => ({ ...all, [open.id]: p }))}
+                sports={settings.sports}
+                hours={positive(settings.hours)}
+                boardKey={boards?.[open.id]?.saved_at ?? null}
+                problem={problem?.platform === open.id ? problem : null}
+              />
+            )}
+            <BoardPanel
+              key={`${open.id}-board`}
+              name={open.name}
+              board={boards && (boards[open.id] ?? null)}
+              fetching={fetching === open.id}
+              fetchError={fetchErrors[open.id] ?? null}
+              uploading={uploading}
+              locked={!!fetching || uploading || !!going}
+              appUrl={openOption?.app_url ?? null}
+              onFile={(file) => void upload(open.id, file)}
+            />
+            {open.entry ? (
+              <ReportView
+                key={report!.id ?? report!.at}
+                entry={open.entry}
+                stale={stale}
+                busy={!!going}
+                opened={report!.opened}
+                top={count(settings.top) ?? DEFAULT_TOP}
+                slipType={settings.slipType}
+                slipSize={settings.slipSize}
+                onFilter={(f) => change({ ...settings, ...f })}
+              />
+            ) : (
+              !going && (
+                <section className="report-empty" aria-label="No report yet">
+                  <div className="block">
+                    <h3>Best Slips</h3>
+                    <p className="empty-box muted">
+                      Run builds the best {Object.values(openOption?.slip_names ?? {}).join(' and ')} slip of each size, one leg per game.
+                    </p>
+                  </div>
+                  <div className="block">
+                    <h3>Top Legs</h3>
+                    <p className="empty-box muted">Every line on the board priced against FanDuel and DraftKings, best edge first.</p>
+                  </div>
+                </section>
+              )
+            )}
+          </section>
+          {report && <p className="muted small">{report.report.timing.summary}</p>}
+        </div>
       )}
 
       <footer className="foot">

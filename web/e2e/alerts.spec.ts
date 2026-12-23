@@ -136,7 +136,7 @@ test('the panel picks a topic, checks it, and sends a test alert through the sta
 
   await alerts.getByRole('button', { name: 'Send test' }).click()
   await expect(alerts.getByText(`Test alert sent to ${topic}`)).toBeVisible()
-  expect(await published(request)).toMatchObject([{ topic, priority: '3', title: 'Test alert · PrizePicks EV Optimizer' }])
+  expect(await published(request)).toMatchObject([{ topic, priority: '3', title: 'Test alert · Lineup EV Optimizer' }])
 
   await alerts.getByRole('button', { name: 'Check' }).click()
   await expect(alerts.getByText('In use: 1 message posted to this topic recently: someone else may be using it')).toBeVisible()

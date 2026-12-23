@@ -170,9 +170,9 @@ export function PromoPanel({ platform, promotion, onChange, sports, hours, board
   return (
     <section className="promo" aria-labelledby="promo-h">
       <div className="promo-head">
-        <h2 id="promo-h" className="label">
+        <h3 id="promo-h" className="label">
           Promos
-        </h2>
+        </h3>
         <Segmented<Promotion['kind']>
           label="Promo kind"
           value={promotion.kind}
@@ -252,21 +252,6 @@ export function PromoPanel({ platform, promotion, onChange, sports, hours, board
           {!feedPromosApply && <span className="muted small"> · not used with a bonus or boost</span>}
         </span>
       </label>
-    </section>
-  )
-}
-
-/** The Promos card while the settings load: the title at once, and a flat bar where its picker will be. */
-export function PromoPlaceholder() {
-  return (
-    <section className="promo" aria-labelledby="promo-ph-h" aria-busy="true">
-      <div className="promo-head">
-        <h2 id="promo-ph-h" className="label">
-          Promos
-        </h2>
-        <span className="ph ph-segmented" aria-hidden="true" />
-      </div>
-      <span className="ph ph-line" aria-hidden="true" />
     </section>
   )
 }

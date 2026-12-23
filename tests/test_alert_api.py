@@ -176,7 +176,7 @@ def test_a_test_alert_goes_to_the_saved_topic(tmp_path):
     (sent,) = ntfy.requests
     assert sent["url"] == "http://n.lan/pp-1" and sent["headers"]["Priority"] == "3"
     assert sent["headers"]["Authorization"] == "Bearer tk_x"
-    assert title(sent) == "Test alert · PrizePicks EV Optimizer" and sent["body"]
+    assert title(sent) == "Test alert · Lineup EV Optimizer" and sent["body"]
 
 
 def test_a_test_alert_ntfy_refuses_is_502_saying_why(tmp_path):

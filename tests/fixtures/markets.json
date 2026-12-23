@@ -76,5 +76,44 @@
   "line": 32.5,
   "over_odds": -105,
   "under_odds": -115
+ },
+ {
+  "book": "draftkings",
+  "sport": "NBA",
+  "teams": [
+   "DET",
+   "ATL"
+  ],
+  "player": "Cade Cunningham",
+  "stat": "points",
+  "line": 24.5,
+  "over_odds": -105,
+  "under_odds": -115
+ },
+ {
+  "book": "fanduel",
+  "sport": "NBA",
+  "teams": [
+   "DET",
+   "ATL"
+  ],
+  "player": "Cade Cunningham",
+  "stat": "points",
+  "line": 24.5,
+  "over_odds": -108,
+  "under_odds": -112
+ },
+ {
+  "book": "draftkings",
+  "sport": "NBA",
+  "teams": [
+   "BOS",
+   "NYK"
+  ],
+  "player": "Jayson Tatum",
+  "stat": "points",
+  "line": 27.5,
+  "over_odds": -120,
+  "under_odds": 100
  }
 ]

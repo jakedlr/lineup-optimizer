@@ -4,19 +4,21 @@ import { ago, minutesSince, sentence, STALE_MINUTES } from './format'
 import { useNow } from './useNow'
 
 interface Props {
+  name: string // the platform's
   board: BoardInfo | null | undefined // undefined while loading
-  fetching: boolean // fetching a board from PrizePicks
+  fetching: boolean // fetching its board now, outside a run
   fetchError: string | null // why the last fetch failed
   uploading: boolean
   locked: boolean // while fetching, uploading or running: a new board mid-run would be reported on with the old one's results
-  appUrl: string | null // the PrizePicks app's feed, for saving a board by hand
+  appUrl: string | null // the app's own feed, for saving a board by hand; null where a board can't be uploaded
   onFile: (file: File) => void
 }
 
 const PRIZEPICKS = 'https://app.prizepicks.com'
 const SOURCE: Record<BoardInfo['source'], string> = { fetched: 'Fetched', uploaded: 'Uploaded' }
 
-function HowToGetABoard({ appUrl }: { appUrl: string | null }) {
+/** For PrizePicks, the one platform whose board can be saved by hand. */
+function HowToGetABoard({ appUrl }: { appUrl: string }) {
   return (
     <>
       <p className="muted small">
@@ -32,13 +34,9 @@ function HowToGetABoard({ appUrl }: { appUrl: string | null }) {
         </li>
         <li>
           In the same browser, open{' '}
-          {appUrl ? (
-            <a href={appUrl} target="_blank" rel="noreferrer" className="break">
-              {appUrl.replace('https://', '')}
-            </a>
-          ) : (
-            "the app's projections feed"
-          )}{' '}
+          <a href={appUrl} target="_blank" rel="noreferrer" className="break">
+            {appUrl.replace('https://', '')}
+          </a>{' '}
           and complete the "verify you're human" check if one appears.
         </li>
         <li>
@@ -55,7 +53,7 @@ function HowToGetABoard({ appUrl }: { appUrl: string | null }) {
   )
 }
 
-export function BoardPanel({ board, fetching, fetchError, uploading, locked, appUrl, onFile }: Props) {
+export function BoardPanel({ name, board, fetching, fetchError, uploading, locked, appUrl, onFile }: Props) {
   const now = useNow()
   const input = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
@@ -63,7 +61,7 @@ export function BoardPanel({ board, fetching, fetchError, uploading, locked, app
   const drop = (e: DragEvent) => {
     e.preventDefault()
     setDragging(false)
-    if (locked) return
+    if (locked || !appUrl) return
     const file = e.dataTransfer.files[0]
     if (file) onFile(file)
   }
@@ -81,7 +79,7 @@ export function BoardPanel({ board, fetching, fetchError, uploading, locked, app
       data-dragging={dragging || undefined}
       onDragOver={(e) => {
         e.preventDefault()
-        if (!locked) setDragging(true)
+        if (!locked && appUrl) setDragging(true)
       }}
       onDragLeave={() => setDragging(false)}
       onDrop={drop}
@@ -94,7 +92,7 @@ export function BoardPanel({ board, fetching, fetchError, uploading, locked, app
             <p className="muted">Fetching board…</p>
           ) : (
             <p>
-              <strong>No board yet.</strong>
+              <strong>No board yet.</strong> <span className="muted">A run fetches one.</span>
             </p>
           )
         ) : (
@@ -108,14 +106,14 @@ export function BoardPanel({ board, fetching, fetchError, uploading, locked, app
             {fetching ? (
               <p className="muted">Fetching board…</p>
             ) : (
-              stale && <p className="warn">Over {STALE_MINUTES} minutes old, so PrizePicks lines may have moved.</p>
+              stale && <p className="warn">Over {STALE_MINUTES} minutes old, so {name} lines may have moved.</p>
             )}
           </>
         )}
         {fetchError && !fetching && <p className="warn">{sentence(fetchError)}</p>}
       </div>
 
-      {board !== undefined && (
+      {board !== undefined && appUrl && (
         // keyed on its default so it re-opens when the board stops being usable, but stays wherever the user put it otherwise
         <details className="howto" open={needed} key={String(needed)} data-quiet={!needed || undefined}>
           <summary>{needed ? 'Board fetch failing? Upload one instead' : 'Upload a board instead'}</summary>
@@ -125,19 +123,21 @@ export function BoardPanel({ board, fetching, fetchError, uploading, locked, app
           </button>
         </details>
       )}
-      <input
-        ref={input}
-        type="file"
-        accept="application/json,.json"
-        aria-label="Choose board file"
-        className="visually-hidden"
-        disabled={locked}
-        onChange={(e) => {
-          const file = e.target.files?.[0]
-          if (file) onFile(file)
-          e.target.value = ''
-        }}
-      />
+      {appUrl && (
+        <input
+          ref={input}
+          type="file"
+          accept="application/json,.json"
+          aria-label="Choose board file"
+          className="visually-hidden"
+          disabled={locked}
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            if (file) onFile(file)
+            e.target.value = ''
+          }}
+        />
+      )}
     </section>
   )
 }

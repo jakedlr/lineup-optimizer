@@ -48,7 +48,7 @@ export function RunProgressBar({ progress, startedAt, reveal }: Props) {
       <p className="muted small">
         {planned
           ? `${progress.done} of ${progress.total} requests to the sportsbooks`
-          : `Waiting for PrizePicks · ${elapsed(Math.max(now, since) - since)}`}
+          : `Waiting for an answer · ${elapsed(Math.max(now, since) - since)}`}
       </p>
     </div>
   )

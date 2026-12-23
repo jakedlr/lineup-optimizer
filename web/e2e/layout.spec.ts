@@ -11,7 +11,7 @@ const fits = (page: Page) => page.evaluate(() => document.documentElement.scroll
 
 /** The page open on a report from a real run. */
 async function withReport(page: Page) {
-  await page.goto('/')
+  await page.goto('/#prizepicks')
   await expect(runButton(page)).toBeEnabled()
   await run(page)
   await expect(slipsHeading(page)).toBeVisible()
@@ -31,21 +31,25 @@ async function onScreen(page: Page, el: Locator) {
 test.describe('on a desktop', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test('the setup cards, then Run, then the report, with Run and the top of Best Slips on the first screen', async ({ page }) => {
+  test('the setup cards, Run, the overview, then the open platform, with Run and the overview on the first screen', async ({ page }) => {
     await withReport(page)
     expect(await page.evaluate(() => scrollY)).toBe(0)
     const run = (await runButton(page).boundingBox())!
     expect(run.y + run.height).toBeLessThan(900)
+    const overview = (await page.getByRole('region', { name: 'Overview' }).boundingBox())!
+    expect(overview.y + overview.height).toBeLessThan(900)
     const slips = (await slipsHeading(page).boundingBox())!
-    expect(slips.y + slips.height).toBeLessThan(900)
     const top = async (name: string) => (await page.getByRole('region', { name, exact: true }).boundingBox())!.y
     const settings = await top('Run settings')
     const promos = await top('Promos')
+    const board = await top('Board')
     const alerts = await top('Phone alerts')
-    expect(promos).toBeGreaterThan(settings)
-    expect(alerts).toBeGreaterThan(promos)
+    expect(alerts).toBeGreaterThan(settings)
     expect(run.y).toBeGreaterThan(alerts)
-    expect(slips.y).toBeGreaterThan(run.y)
+    expect(overview.y).toBeGreaterThan(run.y)
+    expect(promos).toBeGreaterThan(overview.y)
+    expect(board).toBeGreaterThan(promos)
+    expect(slips.y).toBeGreaterThan(board)
     expect(await top('Top Legs')).toBeGreaterThan(slips.y)
     // Fresh odds sits in the Run row; the theme at the foot of the page, after the report.
     const fresh = (await page.getByLabel(/Fresh odds/).boundingBox())!

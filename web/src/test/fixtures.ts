@@ -74,6 +74,33 @@ export const report: Report = {
   },
 }
 
+/** Sleeper's part of a run over both platforms: each pick pays by its own multiplier. */
+export const sleeperEntry: PlatformReport = {
+  ...entry,
+  id: 'sleeper',
+  name: 'Sleeper',
+  left_out: { NFL: "its public NFL feed doesn't match the app", MLB: "its lines haven't been checked against the app" },
+  ref_slip: { type: 'flex', name: 'Flex', size: 5, break_even: 0.9632 },
+  legs: [
+    leg({ sport: 'NBA', matchup: 'DET vs ATL', game: 'NBA:ATL-DET', player: 'Dee Troit', stat_label: 'Points', line: 16.5, prob: 0.44, multiplier: 2.3, edge: 0.0212 }),
+    leg({ sport: 'NBA', matchup: 'BOS vs NYK', game: 'NBA:BOS-NYK', player: 'Bo Ston', stat_label: 'Points', line: 20.5, prob: 0.5, multiplier: 1.9, edge: -0.0069 }),
+  ],
+  slips: [],
+  unmatched: {},
+  unmatched_lines: [],
+}
+sleeperEntry.slips = [
+  { type: 'power', name: 'Max', size: 2, ev: 2.5, ev_pct: 0.25, legs: sleeperEntry.legs },
+  { type: 'flex', name: 'Flex', size: 3, ev: -0.3, ev_pct: -0.03, legs: sleeperEntry.legs },
+]
+
+/** A run over PrizePicks and Sleeper; Sleeper has the better slip. */
+export const bothReport: Report = {
+  ...report,
+  settings: { ...report.settings, platforms: ['prizepicks', 'sleeper'] },
+  platforms: [entry, sleeperEntry],
+}
+
 /** `report` with PrizePicks' part changed. */
 export const reportWith = (over: Partial<PlatformReport>): Report => ({ ...report, platforms: [{ ...entry, ...over }] })
 

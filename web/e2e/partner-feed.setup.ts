@@ -1,4 +1,7 @@
 import { test as setup } from '@playwright/test'
-import { writeFeed } from './board.ts'
+import { SLEEPER_FEED, sleeperBoard, writeFeed } from './board.ts'
 
-setup('the partner feed serves the fixture board', () => writeFeed())
+setup('the platforms serve their fixture boards', () => {
+  writeFeed()
+  writeFeed(SLEEPER_FEED, sleeperBoard)
+})

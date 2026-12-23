@@ -8,11 +8,13 @@ import {
   money,
   pct,
   pick,
+  sentence,
   signedMoney,
   signedPct,
   signOf,
   slipName,
   STALE_MINUTES,
+  times,
 } from './format'
 import { Segmented } from './Segmented'
 import type { Settings } from './settings'
@@ -21,15 +23,8 @@ import { useNow } from './useNow'
 type SlipFilter = Pick<Settings, 'slipType' | 'slipSize'>
 
 interface Props extends SlipFilter {
-  report: Report
-  /** The platform's part of it to show. */
+  /** The platform's part of the report. */
   entry: PlatformReport
-  /** Which run it came from: "Auto run · 14:15", "Run · 14:08", "Previous run · 09:53". */
-  label?: string
-  /** When that run started, for the report's age. */
-  at?: string
-  /** How this run's alert went, when it sent one and the server has said. */
-  alert?: AlertOutcome | null
   top: number
   onFilter: (f: Partial<SlipFilter>) => void
   /** No longer the latest word: a run is going, or one failed since. The report dims. */
@@ -44,11 +39,9 @@ interface Props extends SlipFilter {
 const signClass = (s: -1 | 0 | 1, below: string) => (s > 0 ? 'pos' : s < 0 ? below : '')
 
 /** The run settings a report was made with, as one line: "$10 stake · worst-case devig · NFL, NBA · next 24 h". */
-function settingsLine(s: Report['settings'], promo: string | null) {
+function settingsLine(s: Report['settings']) {
   const devig = s.devig === 'worst' ? 'worst-case devig' : `${s.devig} devig`
-  return [`${money(s.stake)} stake`, promo, devig, s.sports.join(', '), `next ${s.hours} h`]
-    .filter(Boolean)
-    .join(' · ')
+  return [`${money(s.stake)} stake`, devig, s.sports.join(', '), `next ${s.hours} h`].join(' · ')
 }
 
 function stamp(d = new Date()) {
@@ -65,7 +58,10 @@ function download(report: Report) {
   setTimeout(() => URL.revokeObjectURL(url), 0)
 }
 
-function LegLine({ leg }: { leg: Leg }) {
+/** Whether picks here each pay their own multiplier (GLOSSARY: Pick multiplier), rather than all alike. */
+const paysPerPick = (p: PlatformReport) => p.legs.some((l) => l.multiplier !== 1)
+
+function LegLine({ leg, pays }: { leg: Leg; pays: boolean }) {
   return (
     <li className="slip-leg">
       <span className="num">{pct(leg.prob)}</span>
@@ -76,37 +72,41 @@ function LegLine({ leg }: { leg: Leg }) {
       </span>
       <span className="pick">
         {pick(leg)}
+        {pays && <span className="pays num muted">{times(leg.multiplier)}</span>}
         {leg.promo_type && <span className="badge">{leg.promo_type}</span>}
       </span>
     </li>
   )
 }
 
-function BestSlips({ entry: report, slipType, slipSize, onFilter }: Omit<Props, 'top' | 'label' | 'report'>) {
+function BestSlips({ entry: report, slipType, slipSize, onFilter }: Pick<Props, 'entry' | 'slipType' | 'slipSize' | 'onFilter'>) {
   const sizes = [...new Set(report.slips.map((s) => s.size))].sort()
+  const pays = paysPerPick(report)
+  // The types this run has, by the platform's own names, and the one filtered to even when it has none.
+  const types = (['power', 'flex'] as const).flatMap((t) => {
+    const name = report.slips.find((s) => s.type === t)?.name ?? (t === slipType ? sentence(t) : null)
+    return name ? [{ value: t, label: name }] : []
+  })
+  const largest = Math.max(6, ...sizes)
   const shown = report.slips.filter(
     (s) => (slipType === 'all' || s.type === slipType) && (slipSize === 'all' || s.size === slipSize),
   )
   return (
     <section aria-labelledby="slips-h" className="block">
       <div className="block-head">
-        <h2 id="slips-h">Best Slips</h2>
+        <h3 id="slips-h">Best Slips</h3>
         {report.slips.length > 0 && (
           <div className="filters">
-            <Segmented
+            <Segmented<SlipFilter['slipType']>
               label="Slip type"
               value={slipType}
-              options={[
-                { value: 'all', label: 'All' },
-                { value: 'power', label: 'Power' },
-                { value: 'flex', label: 'Flex' },
-              ]}
+              options={[{ value: 'all', label: 'All' }, ...types]}
               onPick={(v) => onFilter({ slipType: v })}
             />
             <Segmented<'all' | number>
               label="Slip size"
               value={slipSize}
-              options={[{ value: 'all', label: 'All' }, ...[2, 3, 4, 5, 6].map((n) => ({ value: n, label: String(n) }))]}
+              options={[{ value: 'all', label: 'All' }, ...Array.from({ length: largest - 1 }, (_, i) => i + 2).map((n) => ({ value: n, label: String(n) }))]}
               onPick={(v) => onFilter({ slipSize: v })}
             />
           </div>
@@ -123,13 +123,13 @@ function BestSlips({ entry: report, slipType, slipSize, onFilter }: Omit<Props, 
           {shown.map((s) => (
             <article key={`${s.type}${s.size}`} className="slip">
               <header>
-                <h3>{slipName(s)}</h3>
+                <h4>{slipName(s)}</h4>
                 <span className={`num ${signClass(signOf(s.ev, 2), 'neg')}`}>{signedMoney(s.ev)}</span>
                 <span className="muted num small">{signedPct(s.ev_pct)}</span>
               </header>
               <ul>
                 {s.legs.map((l) => (
-                  <LegLine key={`${l.game}|${l.player}|${l.stat}|${l.side}`} leg={l} />
+                  <LegLine key={`${l.game}|${l.player}|${l.stat}|${l.side}`} leg={l} pays={pays} />
                 ))}
               </ul>
             </article>
@@ -145,7 +145,9 @@ const bookPrice = (p: number) => (p * 100).toFixed(1)
 function TopLegs({ entry: report, top }: { entry: PlatformReport; top: number }) {
   const legs = report.legs.slice(0, top)
   const ref = report.ref_slip
-  const refName = ref && slipName(ref)
+  const pays = paysPerPick(report)
+  // What clearing the reference slip takes. Where picks pay their own multipliers there's no one probability to beat.
+  const bar = ref && { name: `${slipName(ref)} break-even`, at: pays ? `prob × pays of ${ref.break_even.toFixed(3)}` : pct(ref.break_even) }
   // Clears as its edge figure reads: a "0.0%" is break-even, which clears; a leg with no edge doesn't.
   const clears = (l: Leg) => l.edge !== undefined && signOf(l.edge, 1, 100) >= 0
   const firstBelow = legs.findIndex((l) => !clears(l))
@@ -153,13 +155,13 @@ function TopLegs({ entry: report, top }: { entry: PlatformReport; top: number })
   const books = [...new Set(report.legs.flatMap((l) => Object.keys(l.books)))].sort()
   return (
     <section aria-labelledby="legs-h" className="block">
-      <h2 id="legs-h">Top Legs</h2>
+      <h3 id="legs-h">Top Legs</h3>
       {report.legs.length === 0 ? (
         <p className="muted">No legs priced in this window.</p>
       ) : (
         <>
           <p className="muted small">
-            {report.legs.filter(clears).length} of {report.legs.length} legs clear the {refName} break-even ({ref && pct(ref.break_even)})
+            {report.legs.filter(clears).length} of {report.legs.length} legs clear the {bar && (pays ? `${bar.name}: ${bar.at}` : `${bar.name} (${bar.at})`)}
           </p>
           <div className="table-wrap">
             <table className="legs-table">
@@ -171,6 +173,7 @@ function TopLegs({ entry: report, top }: { entry: PlatformReport; top: number })
                   <th className="c-matchup">Matchup</th>
                   <th>Player</th>
                   <th>Pick</th>
+                  {pays && <th className="num c-pays">Pays</th>}
                   <th className="c-books">
                     <span className="visually-hidden">Books: </span>
                     {books.map((b) => (
@@ -194,8 +197,8 @@ function TopLegs({ entry: report, top }: { entry: PlatformReport; top: number })
                     <Fragment key={`${l.game}|${l.player}|${l.stat}|${l.side}|${l.line}`}>
                       {i === firstBelow && (
                         <tr className="below-row">
-                          <td colSpan={8}>
-                            Below the {refName} break-even, {ref && pct(ref.break_even)} per leg
+                          <td colSpan={pays ? 9 : 8}>
+                            Below the {bar && `${bar.name}, ${bar.at}`} per leg
                           </td>
                         </tr>
                       )}
@@ -215,6 +218,7 @@ function TopLegs({ entry: report, top }: { entry: PlatformReport; top: number })
                           </span>
                         </td>
                         <td className="c-pick">{pick(l)}</td>
+                        {pays && <td className="num c-pays">{times(l.multiplier)}</td>}
                         <td className="nowrap muted small c-books">
                           {books.map((b) =>
                             b in l.books ? (
@@ -229,7 +233,7 @@ function TopLegs({ entry: report, top }: { entry: PlatformReport; top: number })
                           )}
                         </td>
                         <td className="muted small c-notes">{notes.join(', ')}</td>
-                        <td className="c-meta">{[l.sport, l.matchup, ...priced, ...notes].join(' · ')}</td>
+                        <td className="c-meta">{[pays && `pays ${times(l.multiplier)}`, l.sport, l.matchup, ...priced, ...notes].filter(Boolean).join(' · ')}</td>
                       </tr>
                     </Fragment>
                   )
@@ -248,7 +252,7 @@ function Unpriced({ entry: report }: { entry: PlatformReport }) {
   const total = counts.reduce((n, [, c]) => n + c, 0)
   return (
     <section aria-labelledby="unpriced-h" className="block">
-      <h2 id="unpriced-h">Unpriced</h2>
+      <h3 id="unpriced-h">Unpriced</h3>
       {total === 0 ? (
         <p className="muted">Every line in the window was priced.</p>
       ) : (
@@ -290,25 +294,27 @@ function Age({ at }: { at: string }) {
   return <span className={minutes > STALE_MINUTES ? 'warn' : undefined}>{ago(minutes)}</span>
 }
 
-export function ReportView({ report, entry, label, at, alert, top, slipType, slipSize, onFilter, stale, busy, opened }: Props) {
-  const warnings = [...entry.warnings, ...report.warnings]
+interface HeadProps {
+  report: Report
+  /** Which run it came from: "Auto run · 14:15", "Run · 14:08", "Previous run · 09:53". */
+  label: string
+  /** When that run started, for the report's age. */
+  at: string
+  /** How this run's alert went, when it sent one and the server has said. */
+  alert?: AlertOutcome | null
+}
+
+/** What holds for the whole run: which one, how old, its settings, its download, and what went wrong at the books. */
+export function ReportHead({ report, label, at, alert }: HeadProps) {
   return (
-    <div className="report" data-stale={stale ? '' : undefined} aria-busy={busy || undefined} data-opened={opened ? '' : undefined}>
+    <>
       <div className="report-head">
         <p className="muted small">
-          {label && (
-            <>
-              <span className="run-mark">{label}</span>
-              {' · '}
-            </>
-          )}
-          {at && (
-            <>
-              <Age at={at} />
-              {' · '}
-            </>
-          )}
-          <span>{settingsLine(report.settings, entry.promo)}</span>
+          <span className="run-mark">{label}</span>
+          {' · '}
+          <Age at={at} />
+          {' · '}
+          <span>{settingsLine(report.settings)}</span>
           {/* A failed alert is set on its own line below (index.css), so it never runs into the settings. */}
           {alert && (alert.sent ? <> · <AlertNote alert={alert} /></> : <AlertNote alert={alert} />)}
         </p>
@@ -316,17 +322,36 @@ export function ReportView({ report, entry, label, at, alert, top, slipType, sli
           Download JSON
         </button>
       </div>
-      {warnings.length > 0 && (
-        <ul className="warnings">
-          {warnings.map((w) => (
-            <li key={w}>{w}</li>
-          ))}
-        </ul>
+      <Warnings of={report.warnings} />
+    </>
+  )
+}
+
+function Warnings({ of }: { of: string[] }) {
+  if (of.length === 0) return null
+  return (
+    <ul className="warnings">
+      {of.map((w) => (
+        <li key={w}>{w}</li>
+      ))}
+    </ul>
+  )
+}
+
+/** One platform's part of a report: its best slips, its legs, and the lines nothing priced. */
+export function ReportView({ entry, top, slipType, slipSize, onFilter, stale, busy, opened }: Props) {
+  return (
+    <div className="report" data-stale={stale ? '' : undefined} aria-busy={busy || undefined} data-opened={opened ? '' : undefined}>
+      <Warnings of={entry.warnings} />
+      {entry.status === 'ok' ? (
+        <>
+          <BestSlips entry={entry} slipType={slipType} slipSize={slipSize} onFilter={onFilter} />
+          <TopLegs entry={entry} top={top} />
+        </>
+      ) : (
+        <p>{sentence(entry.reason)}</p>
       )}
-      <BestSlips entry={entry} slipType={slipType} slipSize={slipSize} onFilter={onFilter} />
-      <TopLegs entry={entry} top={top} />
-      <Unpriced entry={entry} />
-      <p className="muted small">{report.timing.summary}</p>
+      {entry.status !== 'failed' && <Unpriced key={entry.id} entry={entry} />}
     </div>
   )
 }

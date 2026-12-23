@@ -26,7 +26,7 @@ test('a promo leg picked from the board is priced into the report', async ({ pag
 test('bonus entry runs Power slips only', async ({ page }) => {
   await page.getByRole('group', { name: 'Promo kind' }).getByRole('button', { name: 'Bonus entry' }).click()
   await run(page)
-  await expect(page.getByText(/· bonus ·/)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Overview' }).getByText('bonus')).toBeVisible()
   const slips = page.getByRole('region', { name: 'Best Slips' })
   await expect(slips.getByRole('heading', { name: /^Power/ }).first()).toBeVisible()
   await expect(slips.getByRole('heading', { name: /^Flex/ })).toHaveCount(0)

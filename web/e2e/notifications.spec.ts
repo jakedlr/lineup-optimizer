@@ -46,7 +46,7 @@ test('a run that ends in a hidden tab marks the title', async ({ page }) => {
   })
   await openAndRun(page)
   await expect(toastIn(page).getByText('Run finished')).toBeVisible()
-  await expect(page).toHaveTitle('✓ PrizePicks EV Optimizer') // taste-skill-ignore: the tab title prefix under test
+  await expect(page).toHaveTitle('✓ Lineup EV Optimizer') // taste-skill-ignore: the tab title prefix under test
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon-dot.svg')
 })
 

@@ -28,7 +28,7 @@ TIMEOUT = 10  # seconds, for each request to ntfy
 TOP = 6  # legs in an alert's body
 TIERS = (("high", 4), ("medium", 3))  # (tier, ntfy priority), the higher tier first
 QUIET = 1  # ntfy priority of an alert that meets no tier, repeats one, or reports a run that failed
-TEST_ALERT_TITLE = "Test alert · PrizePicks EV Optimizer"
+TEST_ALERT_TITLE = "Test alert · Lineup EV Optimizer"
 TEST_ALERT_BODY = "Auto runs' alerts will arrive here."
 
 MINUS = "−"  # edges are signed with a real minus sign

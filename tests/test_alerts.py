@@ -266,7 +266,7 @@ def test_an_ascii_header_goes_as_it_is():
 
 
 @pytest.mark.parametrize("title", ["HIGH · 4 legs ≥ +1.0% · 14:15", "14:15 · best −0.4%",
-                                   "Test alert · PrizePicks EV Optimizer", "HIGH, unchanged · 6 legs ≥ +12.5% · 23:45 " * 3])
+                                   "Test alert · Lineup EV Optimizer", "HIGH, unchanged · 6 legs ≥ +12.5% · 23:45 " * 3])
 def test_a_non_ascii_header_goes_as_rfc_2047_encoded_words(title):
     value = alerts.header_value(title)
     value.encode("ascii")

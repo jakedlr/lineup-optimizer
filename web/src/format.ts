@@ -49,6 +49,9 @@ export function elapsed(ms: number): string {
 export const pick = (leg: Pick<Leg, 'side' | 'line' | 'stat_label'>) =>
   `${leg.side === 'over' ? 'Over' : 'Under'} ${leg.line} ${leg.stat_label}`
 
+/** What a pick multiplies a payout by, as Sleeper prints it: "1.78x". */
+export const times = (x: number) => `${x.toFixed(2)}x`
+
 const BOOK_ABBR: Record<string, string> = { draftkings: 'DK', fanduel: 'FD' }
 export const bookAbbr = (book: string) => BOOK_ABBR[book] ?? book
 

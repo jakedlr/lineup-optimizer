@@ -31,7 +31,7 @@ async function againstCard(el: Locator, prop: Colour) {
 const runButton = (page: Page) => page.getByRole('button', { name: /^Run/ })
 
 async function opened(page: Page) {
-  await page.goto('/')
+  await page.goto('/#prizepicks')
   await expect(page.getByRole('region', { name: 'Board' }).getByText('11 lines')).toBeVisible()
   await expect(runButton(page)).toBeEnabled()
 }
@@ -127,7 +127,6 @@ test("nothing below the settings moves when they land: the cards hold their plac
   await page.goto('/')
   const settings = page.getByRole('region', { name: 'Run settings' })
   await expect(settings).toHaveAttribute('aria-busy', 'true')
-  await expect(page.getByRole('region', { name: 'Promos' })).toBeVisible()
   const before = (await runButton(page).boundingBox())!
   answer()
   await expect(settings).not.toHaveAttribute('aria-busy')

@@ -132,7 +132,6 @@ describe('Run settings card', () => {
     stub({ 'GET /api/options': () => new Promise<Response>(() => {}) })
     render(<App />)
     expect(settingsCard()).toHaveAttribute('aria-busy', 'true')
-    expect(promoCard()).toHaveAttribute('aria-busy', 'true')
     expect(screen.getByRole('region', { name: 'Phone alerts' })).toBeInTheDocument()
   })
 
@@ -227,7 +226,7 @@ describe('Why Run is held, said where the cause is', () => {
     await ready()
     await userEvent.click(within(promoCard()).getByRole('button', { name: 'Promo legs' }))
     expect(within(promoCard()).getByText('Add a promo leg, or set Promos to None.')).toBeInTheDocument()
-    expect(screen.getAllByText('Add a promo leg, or set Promos to None.')).toHaveLength(2)
+    expect(screen.getByText('PrizePicks: Add a promo leg, or set Promos to None.')).toBeInTheDocument() // beside Run, by platform
   })
 })
 

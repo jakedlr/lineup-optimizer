@@ -48,7 +48,7 @@ beforeEach(() => {
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility })
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => visibility === 'hidden' })
   document.head.innerHTML = '<link rel="icon" type="image/svg+xml" href="/favicon.svg" />'
-  document.title = 'PrizePicks EV Optimizer'
+  document.title = 'Lineup EV Optimizer'
 })
 
 afterEach(() => {
@@ -132,14 +132,14 @@ describe('Run notification in a hidden tab', () => {
     setVisibility('hidden')
     await act(async () => finish(Response.json(report)))
     await within(region()).findByText('Run finished')
-    expect(document.title).toBe('✓ PrizePicks EV Optimizer') // taste-skill-ignore: the tab title prefix under test
+    expect(document.title).toBe('✓ Lineup EV Optimizer') // taste-skill-ignore: the tab title prefix under test
     expect(icon()).not.toBe('/favicon.svg')
 
     act(() => vi.advanceTimersByTime(20_000))
     expect(region()).toHaveTextContent('Run finished')
 
     setVisibility('visible')
-    expect(document.title).toBe('PrizePicks EV Optimizer')
+    expect(document.title).toBe('Lineup EV Optimizer')
     expect(icon()).toBe('/favicon.svg')
     act(() => vi.advanceTimersByTime(5000))
     expect(region()).toHaveTextContent('Run finished')
@@ -151,16 +151,16 @@ describe('Run notification in a hidden tab', () => {
     visibility = 'hidden'
     await runHidden({ detail: 'books down' }, 502)
     await within(region()).findByText('Run failed')
-    expect(document.title).toBe('✕ PrizePicks EV Optimizer') // taste-skill-ignore: the tab title prefix under test
+    expect(document.title).toBe('✕ Lineup EV Optimizer') // taste-skill-ignore: the tab title prefix under test
     setVisibility('visible')
-    expect(document.title).toBe('PrizePicks EV Optimizer')
+    expect(document.title).toBe('Lineup EV Optimizer')
   })
 
   it('leaves the tab alone after a cached run', async () => {
     visibility = 'hidden'
     await runHidden({ ...report, live_requests: 0 })
     await screen.findByRole('region', { name: /best slips/i })
-    expect(document.title).toBe('PrizePicks EV Optimizer')
+    expect(document.title).toBe('Lineup EV Optimizer')
     expect(icon()).toBe('/favicon.svg')
   })
 
@@ -171,9 +171,9 @@ describe('Run notification in a hidden tab', () => {
     stub(() => Response.json({ detail: 'books down' }, { status: 502 }))
     await user.click(screen.getByRole('button', { name: /^run$/i }))
     await within(region()).findByText('Run failed')
-    expect(document.title).toBe('✕ PrizePicks EV Optimizer') // taste-skill-ignore: the tab title prefix under test
+    expect(document.title).toBe('✕ Lineup EV Optimizer') // taste-skill-ignore: the tab title prefix under test
     setVisibility('visible')
-    expect(document.title).toBe('PrizePicks EV Optimizer')
+    expect(document.title).toBe('Lineup EV Optimizer')
     expect(icon()).toBe('/favicon.svg')
   })
 })
@@ -275,7 +275,7 @@ describe('System notification', () => {
     visibility = 'hidden'
     await user.click(screen.getByRole('button', { name: /^run$/i }))
     await within(region()).findByText('Run finished')
-    expect(document.title).toBe('\u2713 PrizePicks EV Optimizer')
+    expect(document.title).toBe('\u2713 Lineup EV Optimizer')
   })
 
   it('a fresh run in a hidden tab sends one notification', async () => {
@@ -330,7 +330,7 @@ describe('System notification', () => {
     visibility = 'hidden'
     await user.click(screen.getByRole('button', { name: /^run$/i }))
     await within(region()).findByText('Run finished')
-    expect(document.title).toBe('\u2713 PrizePicks EV Optimizer')
+    expect(document.title).toBe('\u2713 Lineup EV Optimizer')
   })
 
   it('clicking it focuses the tab', async () => {

@@ -691,5 +691,5 @@ one that wasn't used.
 - [x] One run shows both platforms, asks for odds once for both, and either can fail alone
 - [x] `board.json` moves to `boards/prizepicks.json`, and an old `latest.json` still opens
 - [x] `./getOdds --platform sleeper` and `--board PLATFORM=PATH` work; PrizePicks alone stays the CLI's default
-- [ ] The overview, with a platform's detail below it (desktop) or in its place (phone), signed off from screenshots
+- [x] The overview, with a platform's detail below it (desktop) or in its place (phone), signed off from screenshots
 - [ ] README, DESIGN and the page's title updated; review done, fixes in a second commit

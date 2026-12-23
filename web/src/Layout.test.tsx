@@ -56,18 +56,19 @@ const ready = async () => {
 const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
 
 describe('One column', () => {
-  it('reads board, the setup cards (run settings, promos, phone alerts), Run, then the report', async () => {
+  it('reads the setup cards, Run, the overview, then the open platform: its promos, its board, its report', async () => {
     stub()
     render(<App />)
     await ready()
     await userEvent.click(runButton())
     const slips = await screen.findByRole('region', { name: /best slips/i })
     const order = [
-      screen.getByRole('region', { name: 'Board' }),
       screen.getByRole('region', { name: 'Run settings' }),
-      screen.getByRole('region', { name: 'Promos' }),
       screen.getByRole('region', { name: 'Phone alerts' }),
       runButton(),
+      screen.getByRole('region', { name: 'Overview' }),
+      screen.getByRole('region', { name: 'Promos' }),
+      screen.getByRole('region', { name: 'Board' }),
       slips,
     ]
     for (let i = 1; i < order.length; i++) expect(before(order[i - 1], order[i])).toBe(true)

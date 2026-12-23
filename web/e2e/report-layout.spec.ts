@@ -12,7 +12,7 @@ type Report = Record<string, any>
 
 /** Run once for real and hand back the report it made. */
 async function realReport(page: Page): Promise<Report> {
-  await page.goto('/')
+  await page.goto('/#prizepicks')
   await run(page)
   return (await (await page.request.get('/api/report/latest')).json()).report
 }
@@ -211,8 +211,10 @@ test.describe('while a run is going', () => {
       new MutationObserver((records) => {
         for (const r of records)
           for (const n of r.addedNodes)
-            if (n instanceof HTMLElement && n.classList.contains('report'))
-              requestAnimationFrame(() => seen.push(getComputedStyle(n).opacity))
+            if (n instanceof HTMLElement) {
+              const report = n.matches('.report') ? n : n.querySelector('.report')
+              if (report) requestAnimationFrame(() => seen.push(getComputedStyle(report).opacity))
+            }
       }).observe(document, { childList: true, subtree: true })
     })
     await page.reload()
