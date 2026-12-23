@@ -121,18 +121,41 @@ Payout models are defined in §5.
   | L7 | + 1.76 | 61.467 | 72.83 | 1.185 | 45.92 / 3.34 / 0.56 |
   | L8 | + a pick the screenshot doesn't show | | 138.33 | | 87.53 / 5.62 / 0.80 |
 
-  - **Holds in every slip:** a 2-pick pays the product; a 3-pick Max pays 1.079 × the product in either league, or 1.0 with
-    a free pick; a 3-pick Flex pays the mean of its pair products when all hit (four of four). Max is never under the
-    product by more than the last digit.
-  - **Open:** four picks and up. C and L6 are both six picks and differ by 3%. L4 to L8 hold two Spurs, which may be why.
-  - **Still needed** [probe]: sizes 4 to 8 with every pick from a different game, then one slip to check the rule on.
+  A second ladder, NFL, every pick from a different game, multipliers seen in the app. In order: 1.77, 1.62, 1.79, 1.86,
+  1.78, 1.78, 6.09, 1.87. A 3-pick beside it (1.74, 1.84, 1.78) paid 6.15 and 3.19 / 1.06.
+
+  | Picks | Max | Max / product | Size bonus | Flex by misses |
+  |---|---|---|---|---|
+  | 2 | 2.86 | 1.00 | 1.00 | none |
+  | 3 | 5.54 | 1.079–1.081 | 1.08 | 2.98 / 0.99 |
+  | 4 | 9.92 | 1.039–1.040 | 1.04 | 5.87 / 1.46 |
+  | 5 | 19.09 | 1.123–1.124 | **1.07 or 1.1235** | 9.78 / 1.94 / 0.39 |
+  | 6 | 33.87 | 1.120 | 1.12 | 23.94 / 1.92 / 0.38 |
+  | 7 | 211.84 | 1.150 | 1.15 | 142.50 / 5.58 / 0.78 |
+  | 8 | 413.36 | 1.200 | 1.20 | 279.40 / 10.37 / 1.24 |
+
+  - **Max = product × size bonus**, digits cut off. It fits every slip with picks from different games. A slip with a free
+    pick got no bonus.
+  - The NBA ladder pays a further 1.0303 at four, six and seven picks. It held two Spurs from the fourth pick on, so that
+    is probably a same-game adjustment. Our slips hold one leg per game.
+  - **Open, five picks:** this ladder says 1.1235; the NBA one says 1.07 once the 1.0303 is taken out. 1.07 × 1.05 = 1.1235.
+  - **Flex, three and four picks:** the entry is spread over every combination one pick smaller, each paid with its own
+    size bonus (1.00 for pairs, 1.08 for threes). All six 3-picks fit, and the 4-pick with different games.
+  - **Flex, six to eight:** fits a share on the combinations two picks smaller and a share on the whole slip, about 0.6 ×
+    the plain product each (0.58–0.65). The shares aren't exact yet, and five picks has a different mix. The figure shown for a miss is
+    an average over which pick missed.
+  - **Still needed** [probe]: sizes 5 to 8 twice more, once with near-equal multipliers and once with every one near 3x.
 - **Flex** [official]: from three picks, one miss allowed; from five picks, two. Offered only when its payout is at least
   1.25x. That's a condition on the slip, not a floor on each tier: B paid 1.13 for two correct.
 - **Voids** [official]: a push or a player who doesn't play drops out and the rest is regraded; a 2-pick is refunded.
-- **Does the feed match the app?** [probe] On 2026-12-23 at 10:21 all eleven NBA props checked did, bar moves the feed's
-  own timestamps explain. Four NFL passing-yards props checked did not: Love 263.5 in the app and 264.5 in the feed, Young 226.5 and
-  227.5, McKee 176.5 and 178.5, DeVito the same line at other multipliers. The feed still hadn't changed four minutes
-  later. Explain this before trusting Sleeper's NFL lines.
+- **Does the feed match the app?** [probe] On 2026-12-23 it did for eleven NBA props, and for NFL fantasy points (3) and
+  targets (2). It **didn't** for NFL passing yards (4 of 4, at 10:21 and again at 13:41: Love 263.5 against 265.5, Young
+  226.5 / 227.5, McKee 176.5 / 178.5, DeVito's multipliers) or rush + receiving touchdowns (2 of 2: 1.62 against 1.70,
+  6.09 / 6.06). Higgins' longest reception was in the app and not in the feed. Until this is explained, treat those NFL
+  stats as unpriced and say so.
+  - Ruled out: caching, a feed that is merely late, and the `eg=15.control` / `15.treatment` test-group parameter.
+  - `lines/available_alt` lists alternate lines (`line_type` `alt`, higher only). Its passing yards differ too: Love 275+ is 1.90
+    there and 1.82 in the app.
 - **Rules** [official]: 2–8 picks, more than one team, $500 most in Regular pools, $1 in Beginner/Intermediate.
 - **Stats:** NBA `points, rebounds, assists, threes_made, pts_reb_ast, points_and_rebounds, points_and_assists,
   rebounds_and_assists, blocks_and_steals, steals, blocks`; NFL `passing_yards, pass_completions, passing_attempts,
@@ -287,7 +310,7 @@ Write `p` for a leg's win probability and `m` for its pick multiplier.
 | Model | Platforms | Payout |
 |---|---|---|
 | **Fixed table** | PrizePicks | `table[size][hits]`, as today |
-| **Per-pick** | Sleeper | open: at least the product of `m` when all hit (§3) |
+| **Per-pick** | Sleeper | product of `m` × size bonus when all hit; Flex spreads the entry over combinations (§3) |
 | **Per-pick on a base table** | Underdog | `base[size][misses]` × product of `m` over the hits × `payout_factor` |
 
 **Side choice changes.** With pick multipliers, play the side with the higher `p × m`, not the likelier side. Worst-case

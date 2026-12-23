@@ -638,8 +638,8 @@ folded or compacted.
 - [x] `EXPANSION.md` §3 updated; fixtures trimmed for the platforms that answered
 - [x] Underdog's payout rule matches the user's app (2026-12-23): every size and tier of an NHL ladder, 22 figures,
       from the feed's own modifiers. One NBA slip is still to check (Sprint 15)
-- [ ] Sleeper's payout rule: settled for two and three picks, open from four up; and its feed's NFL passing yards don't
-      match the app (Sprint 14, step 0)
+- [ ] Sleeper's payout rule: Max settled except at five picks, Flex settled for three and four; and its feed's NFL
+      passing yards and touchdowns don't match the app (Sprint 14, step 0)
 
 **Probe results** (2026-12-22, 23:05 Pacific, one request at a time per platform)
 
