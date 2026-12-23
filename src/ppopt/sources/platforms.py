@@ -30,16 +30,27 @@ class Platform:
 
 def load_platforms(root: str | Path) -> dict[str, Platform]:
     """{id: Platform} from platforms.json (or its override). Raises ValueError saying what's wrong with it."""
-    entries = json.loads(config_file(root, "platforms.json").read_text())
+    try:
+        entries = json.loads(config_file(root, "platforms.json").read_text())
+    except ValueError as e:
+        raise ValueError(f"platforms.json: not valid JSON ({e})") from e
+    if not isinstance(entries, dict):
+        raise ValueError("platforms.json: needs an object with one entry per platform")
     platforms = {}
     for pid, entry in entries.items():
         if pid.startswith("_"):
             continue
+        if not isinstance(entry, dict):
+            raise ValueError(f"platforms.json: {pid} needs an object")
         if missing := [f for f in _REQUIRED if f not in entry]:
             raise ValueError(f"platforms.json: {pid} is missing {', '.join(missing)}")
         if entry["payout_model"] not in PAYOUT_MODELS:
             raise ValueError(f"platforms.json: {pid} has an unknown payout model {entry['payout_model']!r}; "
                              f"choose from {', '.join(PAYOUT_MODELS)}")
+        if not isinstance(entry["payouts"], str) or not entry["payouts"]:
+            raise ValueError(f"platforms.json: {pid}'s payouts must name a file")
+        if not config_file(root, entry["payouts"]).is_file():
+            raise ValueError(f"platforms.json: {pid}'s payouts file {entry['payouts']} doesn't exist")
         if pid not in ADAPTERS:
             raise ValueError(f"platforms.json: {pid} has no board reader")
         platforms[pid] = Platform(pid, *(entry[f] for f in _REQUIRED), adapter=ADAPTERS[pid])

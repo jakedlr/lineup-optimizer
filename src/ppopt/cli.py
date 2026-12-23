@@ -96,7 +96,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 # --- core --------------------------------------------------------------------
 
-def _platform(root: Path) -> Platform:
+def platform_for(root: Path) -> Platform:
     """The platform a run prices: PrizePicks, until a run can cover several."""
     try:
         return load_platforms(root)["prizepicks"]
@@ -126,7 +126,7 @@ def run(args: argparse.Namespace, root: Path, payload: dict, markets: list, now:
     """Price everything and build the report. Raises UserError for fixable input problems.
     `parsed` is the board's (lines, feed promos) when the caller has already parsed it."""
     cfg = Config.load(root)
-    platform = _platform(root)
+    platform = platform_for(root)
     table = load_payouts(args.payouts or config_file(root, platform.payouts))
     warnings = []
 
@@ -269,7 +269,7 @@ def report_for(args, root: Path, payload: dict, http: Http, now: datetime, colle
     started = clock()
     collect = collect or collect_markets
     cfg = Config.load(root)
-    lines, promos = _platform(root).adapter.parse(payload, cfg, args.sports, now, args.hours)
+    lines, promos = platform_for(root).adapter.parse(payload, cfg, args.sports, now, args.hours)
     # Feed promos are dropped under these, so their games aren't worth fetching for.
     used_promos = [] if (args.no_promos or args.bonus or args.boost) else promos
     try:

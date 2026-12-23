@@ -43,6 +43,10 @@ def test_a_platforms_override_is_used(tmp_path):
     ({}, "no entry for prizepicks"),
     ({"prizepicks": {"name": "PrizePicks"}}, "prizepicks is missing payout_model"),
     ({"prizepicks": PRIZEPICKS, "nosuch": PRIZEPICKS}, "nosuch has no board reader"),
+    ([], "platforms.json: needs an object"),
+    ({"prizepicks": None}, "prizepicks needs an object"),
+    ({"prizepicks": {**PRIZEPICKS, "payouts": None}}, "prizepicks's payouts must name a file"),
+    ({"prizepicks": {**PRIZEPICKS, "payouts": "nope.json"}}, "prizepicks's payouts file nope.json doesn't exist"),
 ])
 def test_an_unusable_platforms_file_says_what_is_wrong(tmp_path, platforms, problem):
     with pytest.raises(ValueError, match=problem):
@@ -54,3 +58,16 @@ def test_the_page_s_options_come_from_the_overridden_payout_table(tmp_path):
     (root / "config" / "mine.json").write_text(json.dumps({"power": {"2": {"2": 3.0}}}))
     app = TestClient(create_app(static_dir=tmp_path, data_dir=tmp_path / "data", root=root))
     assert app.get("/api/options").json()["ref_slips"] == ["power2"]
+
+
+def test_a_platforms_file_that_is_not_json_is_named(tmp_path):
+    root = root_with_overrides(tmp_path)
+    (root / "config" / "platforms.json").write_text("{oops")
+    with pytest.raises(ValueError, match=r"^platforms\.json: not valid JSON"):
+        load_platforms(root)
+
+
+def test_the_page_is_told_what_is_wrong_with_the_platforms_file(tmp_path):
+    root = root_with_overrides(tmp_path, platforms={"prizepicks": {**PRIZEPICKS, "payout_model": "raffle"}})
+    answer = TestClient(create_app(static_dir=tmp_path, data_dir=tmp_path / "data", root=root)).get("/api/options")
+    assert answer.status_code == 500 and "unknown payout model 'raffle'" in answer.json()["detail"]

@@ -657,3 +657,14 @@ folded or compacted.
   season. Rerun the probe on an NHL evening.
 - `platforms.json` accepts only `fixed_table` for now; the other two payout models arrive with the code that prices them.
 - `checked` is null for PrizePicks: `payouts.json` hasn't changed since the first commit and no check was recorded.
+
+**Review:** `/code-review` in a fresh subagent found no change in PrizePicks' behaviour, and seven smaller things, all
+fixed (the code ones test-first):
+- An unusable `config/platforms.json` always says what's wrong: not JSON, not an object, or a payout file that isn't
+  there used to escape as a bare exception. `/api/options` answers with that message instead of a plain 500.
+- `EXPANSION.md` §3 gained ParlayPlay's stat names, and three details an adapter could trip on.
+- `tests/test_probe.py` holds the probe to one request, never retried, when a platform refuses.
+- `make test` (669 pytest, 282 Vitest) and `make e2e` (64) green, with no change under `web/`.
+
+**Retro:** the feeds disagreed with the public write-ups in both directions (Sleeper has start times; Dabble is shut),
+so probe before planning a platform in detail. Sprint 15 needs a decision before it starts.

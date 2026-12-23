@@ -100,9 +100,11 @@ Payout models are defined in §5.
 - **[probed]** 4,178 markets, 7.4 MB; players 2.6 MB (NBA) and 14.7 MB (NFL), no id missing. 245 NBA and NFL markets
   offer one side only. The two sides' inverse multipliers sum to 1.12 on average: an even pick pays about 1.78, so it
   needs 56.2% to break even before any slip factor. The 21 `interceptions` lines were all quarterbacks' that night.
-- **Promos** [probed]: `/lines/promos` pairs each promo with its ordinary line; `metadata.promotion_type` was
+- **Promos** [probed]: `/lines/promos` pairs each promo with its ordinary line; `metadata.promotion_type`, on each of
+  its `options` (the market has none), was
   `line_discount` (over 0.5 yards at 1.78) or `over_boost` (same line, over raised to 2.00), so a promo can change the
-  multiplier rather than the line. The ordinary twin has empty `metadata`.
+  multiplier rather than the line. The ordinary twin has empty `metadata`. A `line_discount` lists
+  an under 0.5 too: only its over is the promo.
 - **Payout:** Max pays the product of the pick multipliers. Flex with one miss allowed splits the entry evenly over
   every (n−1)-pick combination [measured: 2.775 predicted, 2.78 paid]. The same source saw whole-slip payouts 2–8% under
   the plain product, so apply `slip_factor` 0.95 until Sprint 13 measures it [probe].
@@ -148,7 +150,7 @@ Payout models are defined in §5.
   - `beta/v5` and `beta/v6/over_under_lines` answer 426 since September 2026. Most GitHub scrapers still use them.
 - **[probed]** The whole-board fallback answers: 3,721 NFL lines (10 MB) and 1,732 NBA lines (5 MB) in under a second each.
   The state-scoped route wasn't tried: it needs ids from the web app. `prediction_market` was false on every line, so
-  the whole board probably isn't California's view. About a third of NFL lines and a fifth of NBA's offer `higher` only; `line_type` was always `balanced`.
+  the whole board probably isn't California's view. Two NFL lines had empty `options`: skip those. About a third of NFL lines and a fifth of NBA's offer `higher` only; `line_type` was always `balanced`.
 - **Shape:** join `over_under_lines[]` → `appearances[]` → `players[]` / `games[]`; start time is `games.scheduled_at`.
   Each side in `options[]` has `choice` (`higher`/`lower`) and `payout_multiplier`.
 - **Drop prediction markets:** skip lines where `over_under.prediction_market` is true. They were 335 of 485 NBA props in
@@ -181,6 +183,9 @@ Payout models are defined in §5.
   (`teamAbbreviation`), `match.league.leagueNameShort`, `stats[]` with `challengeName` and `altLines.values[]`:
   `selectionPoints`, `decimalPriceOver`, `decimalPriceUnder` (0 = not offered), `isMainLine`, `matchPeriod`. Keep
   `FG` main lines only.
+- **Stats** [probed]: NBA `Points, Rebounds, Assists, 3PT Made, Pts + Reb + Ast, Pts + Reb, Pts + Ast, Reb + Ast, Steals,
+  Blocks`; NFL `Pass Yds, Pass TDs, Pass Attempts, Pass Completions, INTs Thrown, Rush Yds, Rush Attempts, Rec Yds,
+  Receptions, Rush + Rec Yards`; NHL and MLB [probe].
 - **Trap:** MLB `Strikeouts` means batters; pitchers are `SO (K)`.
 - **Payout** [official]: a perfect Rumble entry is guaranteed stake × Target Score. That the Target Score is the product
   of the picks' multipliers is a guess [probe]. Until it's confirmed, mark ParlayPlay *estimated*. No Flex until a

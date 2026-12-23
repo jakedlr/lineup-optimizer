@@ -38,7 +38,6 @@ from .progress import Progress
 from .runs import Busy, Runner, Scheduler, next_mark, read_json, read_saved, write_aside, write_json
 from .sources import prizepicks
 from .sources.http import REUSE_SECONDS, FetchError, Http
-from .sources.platforms import load_platforms
 
 log = logging.getLogger(__name__)
 REPO = Path(__file__).resolve().parents[2]
@@ -344,7 +343,10 @@ def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None
 
     @app.get("/api/options")
     def options() -> dict:
-        table = load_payouts(config_file(root, load_platforms(root)["prizepicks"].payouts))
+        try:
+            table = load_payouts(config_file(root, cli.platform_for(root).payouts))
+        except cli.UserError as e:  # a config/platforms.json that can't be used
+            raise HTTPException(500, str(e)) from e
         return {
             "sports": cli.SPORTS,
             "devig": list(PRICING_METHODS),
