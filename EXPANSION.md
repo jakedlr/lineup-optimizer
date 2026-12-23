@@ -157,12 +157,32 @@ Payout models are defined in §5.
 - **Drop prediction markets:** skip lines where `over_under.prediction_market` is true. They were 335 of 485 NBA props
   in one California snapshot.
 - **`payout_multiplier` is a modifier** on the base table: 1.0 is an even pick.
-- **Payout** [official table, 3-pick row confirmed]: Standard 2–8 = 3.5 / 6.5 / 12 / 20 / 35 / 65 / 120. Flex by
-  misses: 3 = 3.25 / 1.09; 4 = 6 / 1.4 (measured as 7.2, use the published 6); 5 = 10 / 2.5; 6 = 25 / 2.6 / 0.25. Each
-  is multiplied by the modifiers of the picks that **hit**.
-- **Payout [confirmed]** by a 3-pick in the user's app on 2026-12-23 with modifiers 0.91, 1.0 and 1.0: Standard ~5.91x
-  (6.5 × 0.91 = 5.915). Flex "up to" ~2.95x for three (3.25 × 0.91 = 2.9575) and ~1.09x for two (the 0.91 pick missing).
-  The app cuts the digits off rather than rounding. The "~" is the app saying it isn't guaranteed.
+- **Payout** [official table]: Standard 2–8 = 3.5 / 6.5 / 12 / 20 / 35 / 65 / 120. Flex by misses: 3 = 3.25 / 1.09;
+  4 = 6 / 1.4 (one source says 7.2 / 1.8 since August 2026: unseen, check it); 5 = 10 / 2.5; 6 = 25 / 2.6 / 0.25;
+  7 = 40 / 2.75 / 0.5; 8 = 80 / 3 / 1. Each is multiplied by the modifiers of the picks that **hit**.
+- **Seen in the user's app** on 2026-12-23. The app cuts digits off rather than rounding, and "up to" assumes the pick
+  with the lowest modifier misses.
+  - Three picks with modifiers 0.91, 1.0, 1.0: Standard 5.91; Flex 2.95 / 1.09.
+  - A ladder from two to eight picks, all unders:
+
+  | Picks | Added | Modifier | Standard | Flex by misses |
+  |---|---|---|---|---|
+  | 2 | White, Antetokounmpo | 1.05, 1.0 | 3.67 | not offered |
+  | 3 | Reaves | 1.0 | 6.82 | 3.41 / 1.14 |
+  | 4 | Castle | 1.0 | 12.6 | not opened |
+  | 5 | Okongwu | 1.0 | 21 | 10.5 / 2.62 |
+  | 6 | Miller, **White's teammate** | about 1.14 | 41.89 | 26.33 / 2.73 / 0.26 |
+  | 7 | not visible, probably Jokic, **in Reaves' game** | 1.04 | 79.97 | 43.81 / 3.01 / 0.54 |
+  | 8 | Brown | about 1.04 | 153.55 | 91.14 / 3.41 / 1.13 |
+
+  - **Confirmed**, picks from different games: Standard 2 to 5, Flex 3 and 5.
+  - **Picks from one game change the payout** [official: help.underdogfantasy.com 11010091]. From six picks on, the ladder
+    fits the table only with such an adjustment: about 0.88 on Flex for White with Miller, about 0.988 on Standard for the
+    seventh pick. These are fitted, not published. Our slips hold one leg per game, so they don't need it.
+  - **Still needed** [probe]: Flex 4, and sizes 6 to 8 with every pick from a different game.
+- **The multiplier on the app's pick buttons isn't the feed's modifier** [probe]: Antetokounmpo's under shows 1.71x and has
+  modifier 1.0. None of the feed's price fields matched it either. Compare payouts, not buttons.
+- **Lines** [probe]: all eight on the ladder's screens match the feed. Five hadn't changed since, and their modifiers fit.
 - **Champions is a pool:** you're paid your share of the winning points, and the help pages describe one point as worth
   about a dollar ("generally" $1). So payout ≈ stake × base × modifiers × **payout factor**. Default 0.95: a guess, editable, always
   labelled *estimated*. Only settled entries can measure it: what a winning entry paid over what it showed.

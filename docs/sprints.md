@@ -636,7 +636,8 @@ folded or compacted.
       PrizePicks' report equals the one recorded before the change, for a cash, boosted and bonus run
 - [x] An unknown payout model is refused by name; a `config/platforms.json` override is used
 - [x] `EXPANSION.md` §3 updated; fixtures trimmed for the platforms that answered
-- [x] Underdog's payout rule matches a slip in the user's app (2026-12-23), for a 3-pick
+- [x] Underdog's payout rule matches the user's app (2026-12-23) for picks from different games: Standard 2 to 5, Flex 3
+      and 5. Flex 4 and sizes 6 to 8 are still to check (Sprint 15)
 - [ ] Sleeper's payout rule: settled for two and three picks, open from four up; and its feed's NFL passing yards don't
       match the app (Sprint 14, step 0)
 
