@@ -80,7 +80,7 @@ names, and move code only when a second platform needs it.
 | Platform | California product | Board | Payout model | Sprint |
 |---|---|---|---|---|
 | PrizePicks | Player Picks | partner feed (today) | fixed table | 13 |
-| Sleeper | PicksVS | public feed [probed] | per-pick, guaranteed [confirmed] | 14 |
+| Sleeper | PicksVS | public feed [probed] | per-pick, guaranteed; exact rule open | 14 |
 | Underdog | Pick'em Champions | public feed [probed] | per-pick on a base table [confirmed], estimated | 15 |
 
 Payout models are defined in §5.
@@ -99,22 +99,28 @@ Payout models are defined in §5.
   an object with `team` for NBA. §4's *Lines with no start time* is only a fallback for a game missing from the picker.
 - **[probed]** 4,178 markets, 7.4 MB; players 2.6 MB (NBA) and 14.7 MB (NFL), no id missing. 245 NBA and NFL markets
   offer one side only. The two sides' inverse multipliers sum to 1.12 on average: an even pick pays about 1.78, so it
-  needs 56.2% to break even before any slip factor. The 21 `interceptions` lines were all quarterbacks' that night.
+  needs 56.2% to break even before any extra for size. The 21 `interceptions` lines were all quarterbacks' that night.
 - **Promos** [probed]: `/lines/promos` pairs each promo with its ordinary line; `metadata.promotion_type`, on each of
   its `options` (the market has none), was `line_discount` (over 0.5 yards at 1.78) or `over_boost` (same line, over
   raised to 2.00), so a promo can change the multiplier rather than the line. The ordinary twin has empty `metadata`.
   A `line_discount` lists an under 0.5 too: only its over is the promo.
-- **Payout:** Max pays the product of the pick multipliers. Flex with one miss allowed splits the entry evenly over
-  every (n−1)-pick combination.
-- **Payout [confirmed]** by a slip in the user's app on 2026-12-23: under 1.5 pass TDs at 2.07 and at 1.98, and a
-  promo pick at 1.78. Max showed 7.29x (product 7.2955). Flex showed 3.77x for three correct (mean of the pair
-  products 3.769) and 1.25x for two (the pairs' thirds are 1.37, 1.23 and 1.17, so 1.25 is a floor). `slip_factor` is
-  therefore 1.0. One source saw payouts 2–8% under the product, so keep the setting and check a longer slip and one
-  without a promo [probe].
-- **Two correct on Flex:** the app shows one figure, the least it could be. The 1.37 pair presumably pays 1.37
-  [probe]; price each combination at its own share, never under the floor.
-- **Consequence:** a Flex slip's EV is the average of its smaller Max slips' EVs, so (apart from the 1.25x minimum) it
-  never beats the best of them. Show Flex for its lower variance; don't expect it to top the list.
+- **Payout: not settled.** Three slips from the user's app on 2026-12-23, with the multipliers the feed held at the time:
+
+  | Slip | Multipliers | Product | Max | Max / product | Flex by misses |
+  |---|---|---|---|---|---|
+  | A: 3 NFL, one a free pick | 2.07, 1.98, 1.78 (free) | 7.296 | 7.29 | 1.00 | 3.77 / 1.25 |
+  | B: 3 NBA | 2.11, 1.85, 1.65 | 6.441 | 6.95 | **1.08** | 3.48 / 1.13 |
+  | C: 6 NBA | 1.78, 2.10, 1.82, 1.60, 1.78, 1.75 | 33.907 | 37.97 | **1.12** | 26.62 / 2.06 / 0.41 |
+
+  So Max pays the product or more, and the extra seems to grow with the number of picks. A got none: because of the free
+  pick, or because it was NFL? For three correct of three, Flex matched the mean of the pair products (3.769 and 3.479),
+  but that rule fails for C, where the five-pick mean is 18.9. Guess to test: a base payout per size, scaled by the multipliers.
+- **Still needed** [probe]: one lineup with no free pick, shown at every size from 2 to 8, and a 3-pick NFL slip with no
+  free pick. Fit the rule on those, then check it on a slip it hasn't seen. Don't price Sleeper before that: 8 to 12% of
+  the payout is more than any edge.
+- **Flex** [official]: from three picks, one miss allowed; from five picks, two. Offered only when its payout is at least
+  1.25x. That's a condition on the slip, not a floor on each tier: B paid 1.13 for two correct.
+- **Voids** [official]: a push or a player who doesn't play drops out and the rest is regraded; a 2-pick is refunded.
 - **Rules** [official]: 2–8 picks, more than one team, $500 most in Regular pools, $1 in Beginner/Intermediate.
 - **Stats:** NBA `points, rebounds, assists, threes_made, pts_reb_ast, points_and_rebounds, points_and_assists,
   rebounds_and_assists, blocks_and_steals, steals, blocks`; NFL `passing_yards, pass_completions, passing_attempts,
@@ -146,7 +152,7 @@ Payout models are defined in §5.
   (6.5 × 0.91 = 5.915). Flex "up to" ~2.95x for three (3.25 × 0.91 = 2.9575) and ~1.09x for two (the 0.91 pick missing).
   The app cuts the digits off rather than rounding. The "~" is the app saying it isn't guaranteed.
 - **Champions is a pool:** you're paid your share of the winning points, and the help pages describe one point as worth
-  about a dollar. So payout ≈ stake × base × modifiers × **payout factor**. Default 0.95: a guess, editable, always
+  about a dollar ("generally" $1). So payout ≈ stake × base × modifiers × **payout factor**. Default 0.95: a guess, editable, always
   labelled *estimated*. Only settled entries can measure it: what a winning entry paid over what it showed.
 - **Rules:** 2–8 picks, at least two teams, $1 least.
 - **Stats:** NFL `passing_yds, passing_tds, passing_att, passing_comps, passing_ints, rushing_yds, rushing_att,
@@ -234,7 +240,7 @@ Write `p` for a leg's win probability and `m` for its pick multiplier.
 | Model | Platforms | Payout |
 |---|---|---|
 | **Fixed table** | PrizePicks | `table[size][hits]`, as today |
-| **Per-pick** | Sleeper | all hit: product of `m` × `slip_factor` |
+| **Per-pick** | Sleeper | open: at least the product of `m` when all hit (§3) |
 | **Per-pick on a base table** | Underdog | `base[size][misses]` × product of `m` over the hits × `payout_factor` |
 
 **Side choice changes.** With pick multipliers, play the side with the higher `p × m`, not the likelier side. Worst-case
@@ -246,7 +252,7 @@ Underdog's Flex tables it gave up 0.41–0.50 of stake on average, so this is th
 - **All legs must hit:** best leg per game by `p × m`, then the top N. This is exact.
 - **Flex on a base table:** ranking by `p × m` alone lost up to 0.12 of stake. Shortlist the top 18 legs by `p × m`,
   then try every combination with one leg per game. A shortlist of 12 lost at most 0.03.
-- **Sleeper Flex:** top N by `p × m`, since its EV depends only on those products.
+- **Sleeper Flex:** decide once its rule is known (§3).
 - **Every platform:** at most one leg per game and one promo leg per slip, as today. That already satisfies "at least
   two teams".
 
@@ -255,12 +261,13 @@ Underdog's Flex tables it gave up 0.41–0.50 of stake on average, so this is th
 | Model | A leg's break-even |
 |---|---|
 | Fixed table | the reference slip's, as today |
-| Per-pick | `1 / (m × slip_factor^(1/n))`, with n the reference slip's size (default 2) |
+| Per-pick | `1 / (m × f^(1/n))`, with n the reference slip's size and f what that size pays over the product |
 | On a base table | the reference slip's break-even `/ m` |
 
 Useful check values, all-hit: PrizePicks Power 57.74 / 55.03 / 56.23 / 54.93 / 54.66%; Underdog Standard before the
 payout factor 53.45 / 53.58 / 53.73 / 54.93 / 55.29%. With the 0.95 factor
-a 3-pick Standard needs 54.5%. A Sleeper pick at the usual 1.78 needs 56.2% at any size.
+a 3-pick Standard needs 54.5%. A Sleeper pick at the usual 1.78
+needs 56.2% with no extra for size; on slip B's 1.08 it needs 54.8%.
 
 **Promos per platform.** A boost multiplies profit and a bonus entry pays profit only, as today, unless
 `platforms.json` says otherwise. Where the rule is unknown, offer the promo with "rule not confirmed" beside it
@@ -364,23 +371,24 @@ first failing tests; write the rest as you go.
 
 ### Sprint 13: the platform seam, and what's really out there
 **Goal:** PrizePicks runs through the new seam with nothing visibly changed, and every guess in §3 has an answer.
-**Done**, 2026-12-22 and 23: see `docs/sprints.md`. Both payout rules matched slips from the user's app.
+**Done**, 2026-12-22 and 23: see `docs/sprints.md`. Underdog's payout rule matched a slip from the user's app; Sleeper's is still open.
 
 ### Sprint 14: Sleeper, and the overview
 **Goal:** the first run that compares two platforms. The largest sprint: build it in the order below, committing each
 part green.
+0. Settle Sleeper's payout rule from the slips §3 still needs.
 1. Per-pick payout model, side choice by `p × m`, slip building for it.
 2. Sleeper adapter with the player-name cache; start times from the game picker.
 3. The report's `platforms` level, board storage per platform, both migrations, the API.
 4. The overview and detail, with platform chips in Run settings. `prototype` first; sign-off from screenshots.
 
 **First tests:** a line at over 44% × 2.30 and under 56% × 1.63 plays the over (1.012 against 0.913), though the under
-is likelier; 2.07 × 1.98 × 1.78 pays 7.29 on Max and 3.77 on Flex (the user's slip); Sleeper Flex equals the mean of
-its 2-pick Maxes above the floor; best slip equals brute force on 9 games; a failed Sleeper board leaves PrizePicks'
+is likelier; slips A, B and C from §3 pay what
+the app showed, on Max and Flex; best slip equals brute force on 9 games; a failed Sleeper board leaves PrizePicks'
 entry untouched; an old `latest.json` opens; the row is reachable and opens by keyboard; at 390px the detail replaces
 the overview and Back returns.
-**Done when:** one run shows both platforms; either can fail alone; odds are requested once for both; two more real
-Sleeper slips, one of them five or more picks, match the app within 1%.
+**Done when:** one run shows both platforms; either can fail alone; odds are requested once for both; a real
+Sleeper slip that wasn't used to fit the rule matches the app within 1%.
 
 ### Sprint 15: Underdog
 **Goal:** the first estimated platform, honestly labelled.

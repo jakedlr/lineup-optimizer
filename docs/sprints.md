@@ -636,15 +636,15 @@ folded or compacted.
       PrizePicks' report equals the one recorded before the change, for a cash, boosted and bonus run
 - [x] An unknown payout model is refused by name; a `config/platforms.json` override is used
 - [x] `EXPANSION.md` §3 updated; fixtures trimmed for the platforms that answered
-- [x] Sleeper's and Underdog's payout rules match a slip in the user's app (2026-12-23). The other platforms' wait with
-      them, in `EXPANSION.md` §12
+- [x] Underdog's payout rule matches a slip in the user's app (2026-12-23), for a 3-pick
+- [ ] Sleeper's payout rule: three slips seen, rule not worked out yet (Sprint 14, step 0)
 
 **Probe results** (2026-12-22, 23:05 Pacific, one request at a time per platform)
 
 | Platform | Board readable? | Payout rule confirmed? |
 |---|---|---|
 | PrizePicks | Not probed: already in use | No date recorded (`checked` is null) |
-| Sleeper | Yes, with start times from the game picker | **Yes**: 7.29x Max and 3.77x Flex, as predicted |
+| Sleeper | Yes, with start times from the game picker | **No**: one slip paid the plain product, two paid 8% and 12% more |
 | Dabble | **No: Cloudflare 403 on the first request** | Later |
 | Underdog | Yes, the whole board, and three props matched the app | **Yes** for the table and modifiers; what a pool really pays is still a guess |
 | ParlayPlay | Yes, no challenge | Later |
@@ -670,5 +670,8 @@ so probe before planning a platform in detail.
 
 **Scope change (2026-12-23):** the user narrowed the plan to Sleeper and Underdog beside PrizePicks. Dabble, ParlayPlay, the
 slip check and Betr moved to `EXPANSION.md` §12; Underdog is now Sprint 15, and promos, auto runs and alerts, and polish are
-16 to 18. `tools/probe.py` asks only Sleeper and Underdog unless another is named. Sleeper's `slip_factor` is 1.0, not the
-0.95 first planned: the slip matched the plain product using the multipliers in the feed at the time of the screenshot.
+16 to 18. `tools/probe.py` asks only Sleeper and Underdog unless another is named.
+
+**Correction (2026-12-23):** an earlier version of this entry called Sleeper's rule confirmed, from one slip. Two more
+slips paid 8% and 12% over the product of their multipliers. One matching slip isn't a rule: fit on several, then check on
+one that wasn't used.
