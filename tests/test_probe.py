@@ -21,3 +21,12 @@ def test_a_refusal_ends_the_probe_without_a_retry(tmp_path, monkeypatch, status,
     monkeypatch.setattr(probe, "OUT", tmp_path)
     assert "STOPPED" in probe.probe("dabble")
     assert [retries for _, retries in calls] == [1]  # one request, one attempt
+
+
+def test_only_the_platforms_being_built_are_asked_unless_another_is_named(monkeypatch):
+    asked = []
+    monkeypatch.setattr(probe, "probe", lambda platform: asked.append(platform) or platform)
+    probe.main([])
+    assert sorted(asked) == ["sleeper", "underdog"]
+    probe.main(["parlayplay"])
+    assert asked[-1] == "parlayplay"

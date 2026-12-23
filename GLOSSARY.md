@@ -1,6 +1,6 @@
 # Glossary
 
-**Platform**: A pick'em operator whose slips the app values: PrizePicks, Underdog, Sleeper, Dabble, Betr, ParlayPlay, Chalkboard or Boom.
+**Platform**: A pick'em operator whose slips the app values: PrizePicks, Sleeper or Underdog.
 _Avoid_: site, app, book, operator
 
 **Sportsbook**: A bookmaker whose two-sided odds give a leg its probability: FanDuel or DraftKings. Never a platform.
@@ -22,15 +22,13 @@ _Avoid_: promotion
 
 **Promo leg**: A leg on a discounted line, either found in a platform's feed or entered manually. A slip holds at most one.
 
-**Slip**: An entry on one **platform**, played as either Power (all legs must hit) or Flex (partial payouts), valued by its expected value at the chosen stake. Platforms have their own names for the two, such as Max, All-In, Perfect and Standard for Power, and Hedge and Dynamic for Flex.
+**Slip**: An entry on one **platform**, played as either Power (all legs must hit) or Flex (partial payouts), valued by its expected value at the chosen stake. Platforms have their own names for the two, such as Max on Sleeper and Standard on Underdog for Power.
 
 **Guaranteed payout**: What a platform pays a slip whatever other players do. Where a pool prize could pay more, only the guaranteed payout counts towards EV.
 
 **Payout factor**: The share of its nominal payout an *estimated* platform is assumed to pay, because its real payout depends on other players.
 
 **Estimated**: Said of a platform whose EV rests on a payout factor or an unconfirmed payout rule.
-
-**Slip check**: Pricing one slip the user types in, for platforms whose board can't be read.
 
 **Board**: A snapshot of the lines one **platform** is offering at a moment in time. A run fetches a fresh one, or reuses one fetched under a minute ago unless it asks for fresh odds; when that fetch fails, the platform's last saved board is the fallback. Lines move, so a board goes stale; legs are only ever drawn from the current board.
 _Avoid_: projections, slate

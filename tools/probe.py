@@ -1,7 +1,7 @@
 """Look at the platforms' live feeds: a few polite, unauthenticated GETs each. Never part of a run.
 
-    .venv/bin/python tools/probe.py                 # every platform with a public feed
-    .venv/bin/python tools/probe.py sleeper dabble  # just these
+    .venv/bin/python tools/probe.py                 # the platforms being built
+    .venv/bin/python tools/probe.py parlayplay      # any it knows
 
 Raw responses go to samples/probe/<platform>/ (ignored by git); what they hold is summarised on screen. Platforms are
 probed side by side, but each host gets one request at a time with a pause between. Any refusal (403, 429, a challenge
@@ -127,6 +127,7 @@ def parlayplay(p: Probe):
 
 
 PROBES = {"sleeper": sleeper, "dabble": dabble, "underdog": underdog, "parlayplay": parlayplay}
+CURRENT = ("sleeper", "underdog")  # the rest wait (EXPANSION.md §12): asked only when named
 
 
 def probe(platform: str) -> str:
@@ -144,7 +145,7 @@ def main(names: list[str]) -> int:
     if unknown := set(names) - set(PROBES):
         print(f"unknown platform {', '.join(sorted(unknown))}; choose from {', '.join(PROBES)}", file=sys.stderr)
         return 2
-    names = names or list(PROBES)
+    names = names or list(CURRENT)
     with ThreadPoolExecutor(max_workers=len(names)) as pool:
         for report in pool.map(probe, names):
             print(report)

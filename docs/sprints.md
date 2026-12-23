@@ -20,14 +20,12 @@ architecture is in `docs/adr/0001-web-app-single-container.md`.
 | 11 | UX/UI pass | Review against the laws of UX with taste-skill and Emil Kowalski's skills, keeping achromatic-ledger; major changes signed off from before/after screenshots |
 | 13 | The platform seam, and probes | PrizePicks runs through the seam unchanged; every platform's feed and payout rule is confirmed or marked |
 | 14 | Sleeper, and the overview | One run compares two platforms; either can fail alone |
-| 15 | Dabble | All-In and Hedge slips from its feed, asked gently |
-| 16 | Underdog | Champions slips, labelled estimated |
-| 17 | ParlayPlay | Rumble slips from its feed, or moved to the slip check |
-| 18 | Slip check | A typed slip from any platform gets an EV |
-| 19 | Betr by upload | A browser-saved board prices; no token is ever stored |
-| 20 | A promo per platform | Different promos on two platforms in one run |
-| 21 | Auto runs and alerts across platforms | Alerts name the platform; one failure doesn't stop auto runs |
-| 22 | Polish and hardening | UX review done; all platforms fresh in under 45 s |
+| 15 | Underdog | Champions slips, labelled estimated |
+| 16 | A promo per platform | Different promos on two platforms in one run |
+| 17 | Auto runs and alerts across platforms | Alerts name the platform; one failure doesn't stop auto runs |
+| 18 | Polish and hardening | UX review done; all platforms fresh in under 45 s |
+
+Only PrizePicks, Sleeper and Underdog for now. Other platforms are in `EXPANSION.md` §12, with no sprints yet.
 
 ## Sprint 0: Tooling and walking skeleton
 
@@ -638,19 +636,20 @@ folded or compacted.
       PrizePicks' report equals the one recorded before the change, for a cash, boosted and bonus run
 - [x] An unknown payout model is refused by name; a `config/platforms.json` override is used
 - [x] `EXPANSION.md` §3 updated; fixtures trimmed for the platforms that answered
-- [ ] Payout rules confirmed against slips from the app (needs the user's screenshots)
+- [x] Sleeper's and Underdog's payout rules match a slip in the user's app (2026-12-23). The other platforms' wait with
+      them, in `EXPANSION.md` §12
 
 **Probe results** (2026-12-22, 23:05 Pacific, one request at a time per platform)
 
 | Platform | Board readable? | Payout rule confirmed? |
 |---|---|---|
 | PrizePicks | Not probed: already in use | No date recorded (`checked` is null) |
-| Sleeper | Yes, with start times from the game picker | No: needs a Max and a Flex slip |
-| Dabble | **No: Cloudflare 403 on the first request** | No: needs a 6-pick All-In |
-| Underdog | Yes, the whole board; California's own view untried | No: needs a Champions slip |
-| ParlayPlay | Yes, no challenge | No: needs a Rumble slip with its Target Score |
-| Betr | Not probed: needs a login (uploaded) | No: needs Perfect and Dynamic slips |
-| Chalkboard, Boom | Not probed: phone apps only (slip check) | Typed in per slip |
+| Sleeper | Yes, with start times from the game picker | **Yes**: 7.29x Max and 3.77x Flex, as predicted |
+| Dabble | **No: Cloudflare 403 on the first request** | Later |
+| Underdog | Yes, the whole board, and three props matched the app | **Yes** for the table and modifiers; what a pool really pays is still a guess |
+| ParlayPlay | Yes, no challenge | Later |
+| Betr | Not probed: needs a login (uploaded) | Later |
+| Chalkboard, Boom | Not probed: phone apps only (slip check) | Later |
 
 **Notes**
 - No NHL or MLB stat names were found: Sleeper, Underdog and ParlayPlay had no NHL props posted, and MLB is out of
@@ -667,4 +666,9 @@ fixed (the code ones test-first):
 - `make test` (669 pytest, 282 Vitest) and `make e2e` (64) green, with no change under `web/`.
 
 **Retro:** the feeds disagreed with the public write-ups in both directions (Sleeper has start times; Dabble is shut),
-so probe before planning a platform in detail. Sprint 15 needs a decision before it starts.
+so probe before planning a platform in detail.
+
+**Scope change (2026-12-23):** the user narrowed the plan to Sleeper and Underdog beside PrizePicks. Dabble, ParlayPlay, the
+slip check and Betr moved to `EXPANSION.md` §12; Underdog is now Sprint 15, and promos, auto runs and alerts, and polish are
+16 to 18. `tools/probe.py` asks only Sleeper and Underdog unless another is named. Sleeper's `slip_factor` is 1.0, not the
+0.95 first planned: the slip matched the plain product using the multipliers in the feed at the time of the screenshot.
