@@ -17,6 +17,7 @@ from .pricing import PRICING_METHODS, WORST, PromoError, price_lines, price_prom
 from .slips import best_slips
 from .sources import draftkings, fanduel, prizepicks
 from .sources.http import FetchError, Http
+from .sources.platforms import Platform, load_platforms
 
 ROOT = Path(__file__).resolve().parents[2]
 SPORTS = ["NFL", "NBA", "NHL", "MLB"]
@@ -95,6 +96,14 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 # --- core --------------------------------------------------------------------
 
+def _platform(root: Path) -> Platform:
+    """The platform a run prices: PrizePicks, until a run can cover several."""
+    try:
+        return load_platforms(root)["prizepicks"]
+    except ValueError as e:  # a config/platforms.json that can't be used, or isn't JSON
+        raise UserError(str(e)) from e
+
+
 def _leg_dict(leg, cfg: Config) -> dict:
     return {
         "sport": leg.sport,
@@ -117,10 +126,11 @@ def run(args: argparse.Namespace, root: Path, payload: dict, markets: list, now:
     """Price everything and build the report. Raises UserError for fixable input problems.
     `parsed` is the board's (lines, feed promos) when the caller has already parsed it."""
     cfg = Config.load(root)
-    table = load_payouts(args.payouts or config_file(root, "payouts.json"))
+    platform = _platform(root)
+    table = load_payouts(args.payouts or config_file(root, platform.payouts))
     warnings = []
 
-    lines, feed_promos = parsed or prizepicks.parse_projections(payload, cfg, args.sports, now, args.hours)
+    lines, feed_promos = parsed or platform.adapter.parse(payload, cfg, args.sports, now, args.hours)
     if feed_promos and (args.bonus or args.boost):
         warnings.append(f"ignored {len(feed_promos)} feed promo line(s): only one promotion is allowed per lineup")
         feed_promos = []
@@ -259,7 +269,7 @@ def report_for(args, root: Path, payload: dict, http: Http, now: datetime, colle
     started = clock()
     collect = collect or collect_markets
     cfg = Config.load(root)
-    lines, promos = prizepicks.parse_projections(payload, cfg, args.sports, now, args.hours)
+    lines, promos = _platform(root).adapter.parse(payload, cfg, args.sports, now, args.hours)
     # Feed promos are dropped under these, so their games aren't worth fetching for.
     used_promos = [] if (args.no_promos or args.bonus or args.boost) else promos
     try:

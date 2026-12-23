@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from ppopt.matching import Config
-from ppopt.models import BookMarket, PPLine, PromoLeg
+from ppopt.models import BookMarket, PlatformLine, PromoLeg
 from ppopt.odds import devig
 from ppopt.pricing import price_lines, price_promo, PromoError
 
@@ -17,7 +17,7 @@ def cfg():
 
 
 def pp(player="Caleb Williams", stat="pass_yards", line=215.5, **kw):
-    return PPLine(sport="NFL", teams=GAME, player=player, stat=stat, line=line, **kw)
+    return PlatformLine(sport="NFL", teams=GAME, player=player, stat=stat, line=line, **kw)
 
 
 def mkt(book="fanduel", player="Caleb Williams", stat="pass_yards", line=215.5, over=-140, under=110, teams=GAME):
@@ -179,3 +179,9 @@ def test_promo_worst_case_is_the_lowest_of_the_four_when_repriced(cfg):
     assert leg.modelled
     assert leg.prob == pytest.approx(min(each))
     assert min(each) < max(each)
+
+
+def test_a_leg_belongs_to_its_line_s_platform(cfg):
+    lines = [pp("Drake Maye", line=249.5, platform=p) for p in ("prizepicks", "sleeper")]
+    legs, _ = price_lines(lines, [mkt("draftkings", "Drake Maye", line=249.5)], cfg)
+    assert [l.platform for l in legs] == ["prizepicks", "sleeper"]

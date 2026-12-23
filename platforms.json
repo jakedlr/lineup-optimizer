@@ -1,0 +1,12 @@
+{
+  "_note": "One entry per platform. 'board': 'fetched' from the platform's own feed. 'payout_model': 'fixed_table' pays by size and hits from the table in 'payouts'. 'checked': the date the payouts were last compared with the app, null if never recorded.",
+  "prizepicks": {
+    "name": "PrizePicks",
+    "abbr": "PP",
+    "board": "fetched",
+    "payout_model": "fixed_table",
+    "payouts": "payouts.json",
+    "slip_names": {"power": "Power", "flex": "Flex"},
+    "checked": null
+  }
+}

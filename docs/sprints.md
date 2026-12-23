@@ -625,3 +625,35 @@ folded or compacted.
   on one screen, and Run settings is two cards up from Run.
 - `make test` (649 pytest, 282 Vitest) and `make e2e` (64) green; `lint.mjs --app web/src` 0 FAIL, 0 WARN;
   `inspect.mjs --app` on the e2e stack 0 FAIL, 1 WARN (the same `tiny-text` as above).
+
+## Sprint 13: the platform seam, and what's really out there
+
+**Goal:** PrizePicks runs through the new platform seam with nothing visibly changed, and every guess in `EXPANSION.md`
+§3 has an answer.
+
+**Done criteria**
+- [x] `EXPANSION.md` §10's terms, ADRs 0004 and 0005 and the backlog are in the docs, committed alone
+- [x] `tools/probe.py` reads each public feed politely, saves raw answers to `samples/probe/`, and stops at a refusal
+- [x] `platforms.json` (overridable from `config/`), `sources/platforms.py`, `PlatformLine` and `Leg.platform`;
+      PrizePicks' report equals the one recorded before the change, for a cash, boosted and bonus run
+- [x] An unknown payout model is refused by name; a `config/platforms.json` override is used
+- [x] `EXPANSION.md` §3 updated; fixtures trimmed for the platforms that answered
+- [ ] Payout rules confirmed against slips from the app (needs the user's screenshots)
+
+**Probe results** (2026-12-22, 23:05 Pacific, one request at a time per platform)
+
+| Platform | Board readable? | Payout rule confirmed? |
+|---|---|---|
+| PrizePicks | Not probed: already in use | No date recorded (`checked` is null) |
+| Sleeper | Yes, with start times from the game picker | No: needs a Max and a Flex slip |
+| Dabble | **No: Cloudflare 403 on the first request** | No: needs a 6-pick All-In |
+| Underdog | Yes, the whole board; California's own view untried | No: needs a Champions slip |
+| ParlayPlay | Yes, no challenge | No: needs a Rumble slip with its Target Score |
+| Betr | Not probed: needs a login (uploaded) | No: needs Perfect and Dynamic slips |
+| Chalkboard, Boom | Not probed: phone apps only (slip check) | Typed in per slip |
+
+**Notes**
+- No NHL or MLB stat names were found: Sleeper, Underdog and ParlayPlay had no NHL props posted, and MLB is out of
+  season. Rerun the probe on an NHL evening.
+- `platforms.json` accepts only `fixed_table` for now; the other two payout models arrive with the code that prices them.
+- `checked` is null for PrizePicks: `payouts.json` hasn't changed since the first commit and no check was recorded.

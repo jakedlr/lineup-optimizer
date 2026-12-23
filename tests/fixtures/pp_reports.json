@@ -1,0 +1,598 @@
+{
+ "cash": {
+  "settings": {
+   "sports": [
+    "NFL",
+    "NBA",
+    "NHL",
+    "MLB"
+   ],
+   "hours": 24,
+   "stake": 10.0,
+   "devig": "worst",
+   "mode": "cash"
+  },
+  "ref_slip": {
+   "type": "flex",
+   "size": 6,
+   "break_even": 0.5420596997070077
+  },
+  "legs": [
+   {
+    "sport": "NFL",
+    "game": "NFL:CHI-NE",
+    "matchup": "CHI vs NE",
+    "player": "Caleb Williams",
+    "side": "over",
+    "line": 215.5,
+    "stat": "pass_yards",
+    "stat_label": "Pass Yards",
+    "prob": 0.6907684448832218,
+    "books": {
+     "draftkings": 0.6907684448832218
+    },
+    "disagreement": 0.0,
+    "promo_type": "taco",
+    "modelled": true,
+    "edge": 0.14870874517621402,
+    "same_game": false
+   },
+   {
+    "sport": "NBA",
+    "game": "NBA:CLE-PHI",
+    "matchup": "CLE vs PHI",
+    "player": "Joel Embiid",
+    "side": "over",
+    "line": 35.5,
+    "stat": "pts_rebs_asts",
+    "stat_label": "Pts+Rebs+Asts",
+    "prob": 0.5306122448979592,
+    "books": {
+     "draftkings": 0.5306122448979592
+    },
+    "disagreement": 0.0,
+    "promo_type": "",
+    "modelled": false,
+    "edge": -0.011447454809048518,
+    "same_game": false
+   },
+   {
+    "sport": "NFL",
+    "game": "NFL:CHI-NE",
+    "matchup": "CHI vs NE",
+    "player": "Drake Maye",
+    "side": "over",
+    "line": 249.5,
+    "stat": "pass_yards",
+    "stat_label": "Pass Yards",
+    "prob": 0.5152130130088988,
+    "books": {
+     "draftkings": 0.5203045685279188,
+     "fanduel": 0.5101214574898786
+    },
+    "disagreement": 0.01018311103804026,
+    "promo_type": "",
+    "modelled": false,
+    "edge": -0.026846686698108968,
+    "same_game": true
+   },
+   {
+    "sport": "NBA",
+    "game": "NBA:CLE-PHI",
+    "matchup": "CLE vs PHI",
+    "player": "Tyrese Maxey",
+    "side": "under",
+    "line": 32.5,
+    "stat": "pts_rebs_asts",
+    "stat_label": "Pts+Rebs+Asts",
+    "prob": 0.5108342361863489,
+    "books": {
+     "draftkings": 0.5108342361863489
+    },
+    "disagreement": 0.0,
+    "promo_type": "",
+    "modelled": false,
+    "edge": -0.031225463520658803,
+    "same_game": true
+   },
+   {
+    "sport": "NFL",
+    "game": "NFL:CHI-NE",
+    "matchup": "CHI vs NE",
+    "player": "Caleb Williams",
+    "side": "over",
+    "line": 266.5,
+    "stat": "pass_rush_yards",
+    "stat_label": "Pass+Rush Yds",
+    "prob": 0.5108342361863488,
+    "books": {
+     "draftkings": 0.5108342361863488
+    },
+    "disagreement": 0.0,
+    "promo_type": "",
+    "modelled": false,
+    "edge": -0.031225463520658914,
+    "same_game": true
+   }
+  ],
+  "slips": [
+   {
+    "type": "power",
+    "size": 2,
+    "ev": 0.9959058573247548,
+    "ev_pct": 0.09959058573247548,
+    "legs": [
+     {
+      "sport": "NFL",
+      "game": "NFL:CHI-NE",
+      "matchup": "CHI vs NE",
+      "player": "Caleb Williams",
+      "side": "over",
+      "line": 215.5,
+      "stat": "pass_yards",
+      "stat_label": "Pass Yards",
+      "prob": 0.6907684448832218,
+      "books": {
+       "draftkings": 0.6907684448832218
+      },
+      "disagreement": 0.0,
+      "promo_type": "taco",
+      "modelled": true
+     },
+     {
+      "sport": "NBA",
+      "game": "NBA:CLE-PHI",
+      "matchup": "CLE vs PHI",
+      "player": "Joel Embiid",
+      "side": "over",
+      "line": 35.5,
+      "stat": "pts_rebs_asts",
+      "stat_label": "Pts+Rebs+Asts",
+      "prob": 0.5306122448979592,
+      "books": {
+       "draftkings": 0.5306122448979592
+      },
+      "disagreement": 0.0,
+      "promo_type": "",
+      "modelled": false
+     }
+    ]
+   },
+   {
+    "type": "flex",
+    "size": 2,
+    "ev": -0.22779459865250984,
+    "ev_pct": -0.022779459865250984,
+    "legs": [
+     {
+      "sport": "NFL",
+      "game": "NFL:CHI-NE",
+      "matchup": "CHI vs NE",
+      "player": "Caleb Williams",
+      "side": "over",
+      "line": 215.5,
+      "stat": "pass_yards",
+      "stat_label": "Pass Yards",
+      "prob": 0.6907684448832218,
+      "books": {
+       "draftkings": 0.6907684448832218
+      },
+      "disagreement": 0.0,
+      "promo_type": "taco",
+      "modelled": true
+     },
+     {
+      "sport": "NBA",
+      "game": "NBA:CLE-PHI",
+      "matchup": "CLE vs PHI",
+      "player": "Joel Embiid",
+      "side": "over",
+      "line": 35.5,
+      "stat": "pts_rebs_asts",
+      "stat_label": "Pts+Rebs+Asts",
+      "prob": 0.5306122448979592,
+      "books": {
+       "draftkings": 0.5306122448979592
+      },
+      "disagreement": 0.0,
+      "promo_type": "",
+      "modelled": false
+     }
+    ]
+   }
+  ],
+  "unmatched": {
+   "no book market": 2
+  },
+  "unmatched_lines": [
+   {
+    "sport": "NBA",
+    "player": "Donovan Mitchell",
+    "stat": "Pts+Rebs+Asts",
+    "line": 35.5,
+    "reason": "no book market"
+   },
+   {
+    "sport": "NFL",
+    "player": "Drake Maye",
+    "stat": "Pass+Rush Yds",
+    "line": 279.5,
+    "reason": "no book market"
+   }
+  ],
+  "warnings": []
+ },
+ "boost": {
+  "settings": {
+   "sports": [
+    "NFL",
+    "NBA",
+    "NHL",
+    "MLB"
+   ],
+   "hours": 24,
+   "stake": 10.0,
+   "devig": "worst",
+   "mode": "boost 1.4x"
+  },
+  "ref_slip": {
+   "type": "power",
+   "size": 3,
+   "break_even": 0.5
+  },
+  "legs": [
+   {
+    "sport": "NBA",
+    "game": "NBA:CLE-PHI",
+    "matchup": "CLE vs PHI",
+    "player": "Joel Embiid",
+    "side": "over",
+    "line": 35.5,
+    "stat": "pts_rebs_asts",
+    "stat_label": "Pts+Rebs+Asts",
+    "prob": 0.5306122448979592,
+    "books": {
+     "draftkings": 0.5306122448979592
+    },
+    "disagreement": 0.0,
+    "promo_type": "",
+    "modelled": false,
+    "edge": 0.030612244897959218,
+    "same_game": false
+   },
+   {
+    "sport": "NFL",
+    "game": "NFL:CHI-NE",
+    "matchup": "CHI vs NE",
+    "player": "Drake Maye",
+    "side": "over",
+    "line": 249.5,
+    "stat": "pass_yards",
+    "stat_label": "Pass Yards",
+    "prob": 0.5152130130088988,
+    "books": {
+     "draftkings": 0.5203045685279188,
+     "fanduel": 0.5101214574898786
+    },
+    "disagreement": 0.01018311103804026,
+    "promo_type": "",
+    "modelled": false,
+    "edge": 0.015213013008898768,
+    "same_game": false
+   },
+   {
+    "sport": "NBA",
+    "game": "NBA:CLE-PHI",
+    "matchup": "CLE vs PHI",
+    "player": "Tyrese Maxey",
+    "side": "under",
+    "line": 32.5,
+    "stat": "pts_rebs_asts",
+    "stat_label": "Pts+Rebs+Asts",
+    "prob": 0.5108342361863489,
+    "books": {
+     "draftkings": 0.5108342361863489
+    },
+    "disagreement": 0.0,
+    "promo_type": "",
+    "modelled": false,
+    "edge": 0.010834236186348933,
+    "same_game": true
+   },
+   {
+    "sport": "NFL",
+    "game": "NFL:CHI-NE",
+    "matchup": "CHI vs NE",
+    "player": "Caleb Williams",
+    "side": "over",
+    "line": 266.5,
+    "stat": "pass_rush_yards",
+    "stat_label": "Pass+Rush Yds",
+    "prob": 0.5108342361863488,
+    "books": {
+     "draftkings": 0.5108342361863488
+    },
+    "disagreement": 0.0,
+    "promo_type": "",
+    "modelled": false,
+    "edge": 0.010834236186348822,
+    "same_game": true
+   }
+  ],
+  "slips": [
+   {
+    "type": "power",
+    "size": 2,
+    "ev": 0.38837667046514257,
+    "ev_pct": 0.03883766704651426,
+    "legs": [
+     {
+      "sport": "NBA",
+      "game": "NBA:CLE-PHI",
+      "matchup": "CLE vs PHI",
+      "player": "Joel Embiid",
+      "side": "over",
+      "line": 35.5,
+      "stat": "pts_rebs_asts",
+      "stat_label": "Pts+Rebs+Asts",
+      "prob": 0.5306122448979592,
+      "books": {
+       "draftkings": 0.5306122448979592
+      },
+      "disagreement": 0.0,
+      "promo_type": "",
+      "modelled": false
+     },
+     {
+      "sport": "NFL",
+      "game": "NFL:CHI-NE",
+      "matchup": "CHI vs NE",
+      "player": "Drake Maye",
+      "side": "over",
+      "line": 249.5,
+      "stat": "pass_yards",
+      "stat_label": "Pass Yards",
+      "prob": 0.5152130130088988,
+      "books": {
+       "draftkings": 0.5203045685279188,
+       "fanduel": 0.5101214574898786
+      },
+      "disagreement": 0.01018311103804026,
+      "promo_type": "",
+      "modelled": false
+     }
+    ]
+   },
+   {
+    "type": "flex",
+    "size": 2,
+    "ev": -0.9435770423996048,
+    "ev_pct": -0.09435770423996048,
+    "legs": [
+     {
+      "sport": "NBA",
+      "game": "NBA:CLE-PHI",
+      "matchup": "CLE vs PHI",
+      "player": "Joel Embiid",
+      "side": "over",
+      "line": 35.5,
+      "stat": "pts_rebs_asts",
+      "stat_label": "Pts+Rebs+Asts",
+      "prob": 0.5306122448979592,
+      "books": {
+       "draftkings": 0.5306122448979592
+      },
+      "disagreement": 0.0,
+      "promo_type": "",
+      "modelled": false
+     },
+     {
+      "sport": "NFL",
+      "game": "NFL:CHI-NE",
+      "matchup": "CHI vs NE",
+      "player": "Drake Maye",
+      "side": "over",
+      "line": 249.5,
+      "stat": "pass_yards",
+      "stat_label": "Pass Yards",
+      "prob": 0.5152130130088988,
+      "books": {
+       "draftkings": 0.5203045685279188,
+       "fanduel": 0.5101214574898786
+      },
+      "disagreement": 0.01018311103804026,
+      "promo_type": "",
+      "modelled": false
+     }
+    ]
+   }
+  ],
+  "unmatched": {
+   "no book market": 2
+  },
+  "unmatched_lines": [
+   {
+    "sport": "NBA",
+    "player": "Donovan Mitchell",
+    "stat": "Pts+Rebs+Asts",
+    "line": 35.5,
+    "reason": "no book market"
+   },
+   {
+    "sport": "NFL",
+    "player": "Drake Maye",
+    "stat": "Pass+Rush Yds",
+    "line": 279.5,
+    "reason": "no book market"
+   }
+  ],
+  "warnings": [
+   "ignored 1 feed promo line(s): only one promotion is allowed per lineup"
+  ]
+ },
+ "bonus": {
+  "settings": {
+   "sports": [
+    "NFL",
+    "NBA",
+    "NHL",
+    "MLB"
+   ],
+   "hours": 24,
+   "stake": 10.0,
+   "devig": "worst",
+   "mode": "bonus"
+  },
+  "ref_slip": {
+   "type": "power",
+   "size": 6,
+   "break_even": 0.5465897149024526
+  },
+  "legs": [
+   {
+    "sport": "NBA",
+    "game": "NBA:CLE-PHI",
+    "matchup": "CLE vs PHI",
+    "player": "Joel Embiid",
+    "side": "over",
+    "line": 35.5,
+    "stat": "pts_rebs_asts",
+    "stat_label": "Pts+Rebs+Asts",
+    "prob": 0.5306122448979592,
+    "books": {
+     "draftkings": 0.5306122448979592
+    },
+    "disagreement": 0.0,
+    "promo_type": "",
+    "modelled": false,
+    "edge": -0.015977470004493344,
+    "same_game": false
+   },
+   {
+    "sport": "NFL",
+    "game": "NFL:CHI-NE",
+    "matchup": "CHI vs NE",
+    "player": "Drake Maye",
+    "side": "over",
+    "line": 249.5,
+    "stat": "pass_yards",
+    "stat_label": "Pass Yards",
+    "prob": 0.5152130130088988,
+    "books": {
+     "draftkings": 0.5203045685279188,
+     "fanduel": 0.5101214574898786
+    },
+    "disagreement": 0.01018311103804026,
+    "promo_type": "",
+    "modelled": false,
+    "edge": -0.03137670189355379,
+    "same_game": false
+   },
+   {
+    "sport": "NBA",
+    "game": "NBA:CLE-PHI",
+    "matchup": "CLE vs PHI",
+    "player": "Tyrese Maxey",
+    "side": "under",
+    "line": 32.5,
+    "stat": "pts_rebs_asts",
+    "stat_label": "Pts+Rebs+Asts",
+    "prob": 0.5108342361863489,
+    "books": {
+     "draftkings": 0.5108342361863489
+    },
+    "disagreement": 0.0,
+    "promo_type": "",
+    "modelled": false,
+    "edge": -0.03575547871610363,
+    "same_game": true
+   },
+   {
+    "sport": "NFL",
+    "game": "NFL:CHI-NE",
+    "matchup": "CHI vs NE",
+    "player": "Caleb Williams",
+    "side": "over",
+    "line": 266.5,
+    "stat": "pass_rush_yards",
+    "stat_label": "Pass+Rush Yds",
+    "prob": 0.5108342361863488,
+    "books": {
+     "draftkings": 0.5108342361863488
+    },
+    "disagreement": 0.0,
+    "promo_type": "",
+    "modelled": false,
+    "edge": -0.03575547871610374,
+    "same_game": true
+   }
+  ],
+  "slips": [
+   {
+    "type": "power",
+    "size": 2,
+    "ev": 5.4675666686658655,
+    "ev_pct": 0.5467566668665865,
+    "legs": [
+     {
+      "sport": "NBA",
+      "game": "NBA:CLE-PHI",
+      "matchup": "CLE vs PHI",
+      "player": "Joel Embiid",
+      "side": "over",
+      "line": 35.5,
+      "stat": "pts_rebs_asts",
+      "stat_label": "Pts+Rebs+Asts",
+      "prob": 0.5306122448979592,
+      "books": {
+       "draftkings": 0.5306122448979592
+      },
+      "disagreement": 0.0,
+      "promo_type": "",
+      "modelled": false
+     },
+     {
+      "sport": "NFL",
+      "game": "NFL:CHI-NE",
+      "matchup": "CHI vs NE",
+      "player": "Drake Maye",
+      "side": "over",
+      "line": 249.5,
+      "stat": "pass_yards",
+      "stat_label": "Pass Yards",
+      "prob": 0.5152130130088988,
+      "books": {
+       "draftkings": 0.5203045685279188,
+       "fanduel": 0.5101214574898786
+      },
+      "disagreement": 0.01018311103804026,
+      "promo_type": "",
+      "modelled": false
+     }
+    ]
+   }
+  ],
+  "unmatched": {
+   "no book market": 2
+  },
+  "unmatched_lines": [
+   {
+    "sport": "NBA",
+    "player": "Donovan Mitchell",
+    "stat": "Pts+Rebs+Asts",
+    "line": 35.5,
+    "reason": "no book market"
+   },
+   {
+    "sport": "NFL",
+    "player": "Drake Maye",
+    "stat": "Pass+Rush Yds",
+    "line": 279.5,
+    "reason": "no book market"
+   }
+  ],
+  "warnings": [
+   "ignored 1 feed promo line(s): only one promotion is allowed per lineup"
+  ]
+ }
+}

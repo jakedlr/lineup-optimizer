@@ -75,12 +75,12 @@ class Config:
                         suffix_match = (abbr, len(name))
         return suffix_match[0] if suffix_match else None
 
-    def pp_stat(self, sport: str, pp_name: str) -> str | None:
-        """Canonical stat for a PrizePicks stat_type, or None if unmapped."""
-        mapping = self.stats.get(sport, {}).get("prizepicks", {})
-        wanted = pp_name.strip().lower()
-        for name, canonical in mapping.items():
-            if name.lower() == wanted or canonical == wanted:
+    def platform_stat(self, platform: str, sport: str, name: str) -> str | None:
+        """Canonical stat for a platform's own name for it, or None if unmapped."""
+        mapping = self.stats.get(sport, {}).get(platform, {})
+        wanted = name.strip().lower()
+        for listed, canonical in mapping.items():
+            if listed.lower() == wanted or canonical == wanted:
                 return canonical
         return None
 
@@ -129,7 +129,7 @@ def parse_pick(sport: str, text: str, cfg: Config) -> tuple[str, float, str]:
     side, line, stat_name = _SIDES[m[1].lower()], float(m[2]), m[3]
     if line % 1 != 0.5:
         raise ValueError(f"line {line} in {text!r} must be a half-point line (e.g. {int(line)}.5)")
-    stat = cfg.pp_stat(sport, stat_name)
+    stat = cfg.platform_stat("prizepicks", sport, stat_name)
     if stat is None:
         raise ValueError(f"unknown {sport} stat {stat_name!r}; add it to stats.json")
     return side, line, stat

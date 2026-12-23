@@ -1,0 +1,48 @@
+"""The platforms the engine can price: each one's entry in platforms.json, joined to the adapter that reads its board.
+
+An adapter is a module in this package with:
+  fetch(http) -> dict | list                          the raw board, or FetchError
+  parse(payload, cfg, sports, now, hours) -> (lines, promos)   PlatformLines and feed PromoLegs in the window
+It knows nothing of pricing, payouts or other platforms.
+"""
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from types import ModuleType
+
+from ..matching import config_file
+from . import prizepicks
+
+ADAPTERS = {"prizepicks": prizepicks}
+PAYOUT_MODELS = ("fixed_table",)
+_REQUIRED = ("name", "payout_model", "payouts")
+
+
+@dataclass(frozen=True)
+class Platform:
+    id: str
+    name: str
+    payout_model: str
+    payouts: str  # the payout table's file name, overridable from config/ like any other
+    adapter: ModuleType
+
+
+def load_platforms(root: str | Path) -> dict[str, Platform]:
+    """{id: Platform} from platforms.json (or its override). Raises ValueError saying what's wrong with it."""
+    entries = json.loads(config_file(root, "platforms.json").read_text())
+    platforms = {}
+    for pid, entry in entries.items():
+        if pid.startswith("_"):
+            continue
+        if missing := [f for f in _REQUIRED if f not in entry]:
+            raise ValueError(f"platforms.json: {pid} is missing {', '.join(missing)}")
+        if entry["payout_model"] not in PAYOUT_MODELS:
+            raise ValueError(f"platforms.json: {pid} has an unknown payout model {entry['payout_model']!r}; "
+                             f"choose from {', '.join(PAYOUT_MODELS)}")
+        if pid not in ADAPTERS:
+            raise ValueError(f"platforms.json: {pid} has no board reader")
+        platforms[pid] = Platform(pid, *(entry[f] for f in _REQUIRED), adapter=ADAPTERS[pid])
+    if "prizepicks" not in platforms:
+        raise ValueError("platforms.json: no entry for prizepicks")
+    return platforms

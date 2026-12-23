@@ -389,8 +389,8 @@ def test_games_with_only_dropped_feed_promos_are_not_fetched(argv):
 
 def test_report_for_parses_the_board_once(monkeypatch):
     calls = []
-    real = cli.prizepicks.parse_projections
-    monkeypatch.setattr(cli.prizepicks, "parse_projections", lambda *a, **k: calls.append(1) or real(*a, **k))
+    real = cli.prizepicks.parse
+    monkeypatch.setattr(cli.prizepicks, "parse", lambda *a, **k: calls.append(1) or real(*a, **k))
     cli.report_for(cli.parse_args([]), ROOT, pp_payload(), http=None, now=NOW, collect=lambda *a: (markets(), []))
     assert len(calls) == 1
 

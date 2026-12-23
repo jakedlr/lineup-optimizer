@@ -24,7 +24,8 @@ You were pointed at this file and told to get started. Do this, in order:
 Otherwise finish a sprint, get it reviewed, commit, push, and start the next.
 
 **Facts vs guesses.** Facts below about other platforms came from public code, help pages and review sites, read on
-2026-12-22. *Nothing was tested against a live endpoint.* Each is tagged:
+2026-12-22. Sprint 13 then probed the live feeds (late 2026-12-22): what it found is tagged **[probed]** and wins over
+anything else here. Payout rules are still unconfirmed. Tags:
 **[probe]** confirm before relying on it · **[measured]** someone else measured it · **[official]** the platform says so.
 
 ## 1. Goal
@@ -74,10 +75,10 @@ names, and move code only when a second platform needs it.
 | Platform | California product | Board | Payout model | Sprint |
 |---|---|---|---|---|
 | PrizePicks | Player Picks | partner feed (today) | fixed table | 13 |
-| Sleeper | PicksVS | public feed | per-pick, guaranteed | 14 |
-| Dabble | All-In / Hedge | public feed | fixed table | 15 |
-| Underdog | Pick'em Champions | public feed | per-pick on a base table, estimated | 16 |
-| ParlayPlay | Rumble | public feed, may be challenged | per-pick, guaranteed | 17 |
+| Sleeper | PicksVS | public feed [probed] | per-pick, guaranteed | 14 |
+| Dabble | All-In / Hedge | **blocked: 403 [probed]** | fixed table | 15 |
+| Underdog | Pick'em Champions | public feed [probed] | per-pick on a base table, estimated | 16 |
+| ParlayPlay | Rumble | public feed [probed] | per-pick, guaranteed | 17 |
 | Chalkboard | Showdowns | none | per-pick, guaranteed; typed in | 18 |
 | Boom | Pick 'Em Royale | none | typed in | 18 |
 | Betr | Perfect / Dynamic | uploaded | fixed table | 19 |
@@ -93,7 +94,15 @@ Payout models are defined in §5.
 - **Shape:** a list of markets, each with `options[]`, one per side: `sport`, `game_id`, `game_status`, `subject_id`,
   `subject_team`, `wager_type`, `line_type` (`normal`, `alt_…`, `line_promotion`), `outcome` (`over`/`under`),
   `outcome_value`, `payout_multiplier` (a decimal string per side), `status`.
-- **No start time**, only a date. See §4, *Lines with no start time*.
+- **Start times exist** [probed]: lines carry none, but every NBA and NFL game on the board was in the game picker with
+  `start_time` in epoch milliseconds. Join on `game_id`. Teams are `metadata.home_team` / `away_team`: a string for NFL,
+  an object with `team` for NBA. §4's *Lines with no start time* is only a fallback for a game missing from the picker.
+- **[probed]** 4,178 markets, 7.4 MB; players 2.6 MB (NBA) and 14.7 MB (NFL), no id missing. 245 NBA and NFL markets
+  offer one side only. The two sides' inverse multipliers sum to 1.12 on average: an even pick pays about 1.78, so it
+  needs 56.2% to break even before any slip factor. The 21 `interceptions` lines were all quarterbacks' that night.
+- **Promos** [probed]: `/lines/promos` pairs each promo with its ordinary line; `metadata.promotion_type` was
+  `line_discount` (over 0.5 yards at 1.78) or `over_boost` (same line, over raised to 2.00), so a promo can change the
+  multiplier rather than the line. The ordinary twin has empty `metadata`.
 - **Payout:** Max pays the product of the pick multipliers. Flex with one miss allowed splits the entry evenly over
   every (n−1)-pick combination [measured: 2.775 predicted, 2.78 paid]. The same source saw whole-slip payouts 2–8% under
   the plain product, so apply `slip_factor` 0.95 until Sprint 13 measures it [probe].
@@ -108,6 +117,8 @@ Payout models are defined in §5.
   blocked_shots, powerplay_points` [probe NHL]. **Trap:** NFL `interceptions` is also used for defenders.
 
 ### Dabble
+- **Blocked** [probed]: the first request ever made, `/competitions/active/`, answered 403 with Cloudflare's "you have been
+  blocked" page. Not retried (ADR 0005). Everything below is unconfirmed; without a board, Dabble is a slip check.
 - **Board** (GET, no login) [measured, one source blocked by HTTP 403 after about 1,200 requests an hour], host
   `https://api.dabble.com` (`.com.au` is the Australian product: never use it):
   1. `/competitions/active/` → `data.activeCompetitions[]`: `NFL`, `NBA`, `US NHL`, `US Major League Baseball`
@@ -135,6 +146,9 @@ Payout models are defined in §5.
   - Whole board, fallback: `/v1/over_under_lines?sport_id=NFL`. Up to about 33 MB for all sports. Whether it reflects
     California is unknown.
   - `beta/v5` and `beta/v6/over_under_lines` answer 426 since September 2026. Most GitHub scrapers still use them.
+- **[probed]** The whole-board fallback answers: 3,721 NFL lines (10 MB) and 1,732 NBA lines (5 MB) in under a second each.
+  The state-scoped route wasn't tried: it needs ids from the web app. `prediction_market` was false on every line, so
+  the whole board probably isn't California's view. About a third of NFL lines and a fifth of NBA's offer `higher` only; `line_type` was always `balanced`.
 - **Shape:** join `over_under_lines[]` → `appearances[]` → `players[]` / `games[]`; start time is `games.scheduled_at`.
   Each side in `options[]` has `choice` (`higher`/`lower`) and `payout_multiplier`.
 - **Drop prediction markets:** skip lines where `over_under.prediction_market` is true. They were 335 of 485 NBA props in
@@ -159,6 +173,9 @@ Payout models are defined in §5.
   `/crossgame/search/?sport=…&league=…`. There is no `api.parlayplay.io`.
 - **Headers:** `Accept: application/json`, `Referer: https://parlayplay.io/`, `X-Requested-With: XMLHttpRequest`,
   `X-Parlay-Request: 1`. Send no `User-Agent` of your own: it would clash with Scrapling's browser profile.
+- **[probed]** Answered 200 with `players[]`, 2,407 of them, 12 MB, using the headers above. `matchPeriods` were `FG`, `H1`
+  and `Q1`. `isMainLine` is per period, so filter on both. 2,224 of 3,441 NBA and NFL full-game main lines are two-sided;
+  inverse prices sum to 1.11.
 - **If it answers 403 or a challenge page,** stop, report it, and leave ParlayPlay on the slip check.
 - **Shape:** `players[]` (older: `offerings[]`): `player.fullName`, `match.matchDate`, `match.homeTeam` / `awayTeam`
   (`teamAbbreviation`), `match.league.leagueNameShort`, `stats[]` with `challengeName` and `altLines.values[]`:

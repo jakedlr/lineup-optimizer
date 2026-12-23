@@ -4,7 +4,7 @@ import json
 from datetime import datetime
 
 from ..matching import Config
-from ..models import PPLine, PromoLeg
+from ..models import PlatformLine, PromoLeg
 from ..progress import RunCancelled
 from .http import FetchError, Http, in_window, parse_time
 
@@ -56,9 +56,9 @@ def _teams(projection: dict, included: dict, cfg: Config, sport: str) -> frozens
     return frozenset(teams) if None not in teams and len(teams) == 2 else None
 
 
-def parse_projections(
+def parse(
     payload: dict, cfg: Config, sports: list[str], now: datetime, hours: float
-) -> tuple[list[PPLine], list[PromoLeg]]:
+) -> tuple[list[PlatformLine], list[PromoLeg]]:
     """Upcoming single-player projections in `sports`.
 
     Goblins, demons and multi-player combos are dropped. Promo projections (e.g.
@@ -83,7 +83,7 @@ def parse_projections(
             continue
         player_ref = p["relationships"]["new_player"]["data"]
         player = included[("new_player", player_ref["id"])]["attributes"]["name"]
-        stat = cfg.pp_stat(sport, a["stat_type"])
+        stat = cfg.platform_stat("prizepicks", sport, a["stat_type"])
         sides = ("over",) if a.get("allowed_wager_types") == "over" else ("over", "under")
 
         promo_line = a.get("flash_sale_line_score")
@@ -96,7 +96,7 @@ def parse_projections(
                                        promo_type=a.get("discount_name") or "promo"))
             continue
 
-        lines.append(PPLine(
+        lines.append(PlatformLine(
             sport=sport,
             teams=teams,
             player=player,

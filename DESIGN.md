@@ -86,19 +86,20 @@ leg, the slip that includes it plus the top N−1 per-game best non-promo legs f
 
 ```
 getOdds                 executable wrapper
-payouts.json            payout multipliers
+platforms.json          the platforms: payout model and table per platform
+payouts.json            PrizePicks' payout multipliers
 aliases.json            player-name aliases
 teams.json              team abbreviations / names / nicknames per sport
 stats.json              PrizePicks stat_type → canonical stat; promo model + cv per stat
 src/ppopt/
-  models.py             Leg, PPLine, BookMarket, PromoLeg, Slip
+  models.py             Leg, PlatformLine, BookMarket, PromoLeg, Slip
   odds.py               American odds ↔ implied probability, devig methods
   payouts.py            payout tables, boost/bonus adjustment, slip EV, break-even
   slips.py              best-slip construction
   promo_model.py        distribution fitting for discounted promo lines
   matching.py           name normalization, team/stat lookup, --promoLeg parsing
   pricing.py            PrizePicks ↔ book join, per-book devig, promo pricing
-  sources/              prizepicks.py, fanduel.py, draftkings.py, cache.py
+  sources/              platforms.py (platform id → adapter), prizepicks.py, fanduel.py, draftkings.py, cache.py
   cli.py
 tests/                  pytest; sources tested against saved responses in samples/
 ```

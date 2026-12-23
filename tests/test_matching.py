@@ -72,10 +72,10 @@ def test_matchup_label_lists_teams_alphabetically():
     assert matchup_label(game_id("NBA", frozenset({"PHI", "CLE"}))) == "CLE vs PHI"
 
 
-def test_pp_stat_mapping(cfg):
-    assert cfg.pp_stat("NBA", "Pts+Rebs+Asts") == "pts_rebs_asts"
-    assert cfg.pp_stat("NBA", "Fantasy Score") is None
-    assert cfg.pp_stat("NHL", "Points") == "points"
+def test_platform_stat_mapping(cfg):
+    assert cfg.platform_stat("prizepicks", "NBA", "Pts+Rebs+Asts") == "pts_rebs_asts"
+    assert cfg.platform_stat("prizepicks", "NBA", "Fantasy Score") is None
+    assert cfg.platform_stat("prizepicks", "NHL", "Points") == "points"
 
 
 def test_stat_model(cfg):

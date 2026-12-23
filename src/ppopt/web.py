@@ -38,6 +38,7 @@ from .progress import Progress
 from .runs import Busy, Runner, Scheduler, next_mark, read_json, read_saved, write_aside, write_json
 from .sources import prizepicks
 from .sources.http import REUSE_SECONDS, FetchError, Http
+from .sources.platforms import load_platforms
 
 log = logging.getLogger(__name__)
 REPO = Path(__file__).resolve().parents[2]
@@ -343,7 +344,7 @@ def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None
 
     @app.get("/api/options")
     def options() -> dict:
-        table = load_payouts(config_file(root, "payouts.json"))
+        table = load_payouts(config_file(root, load_platforms(root)["prizepicks"].payouts))
         return {
             "sports": cli.SPORTS,
             "devig": list(PRICING_METHODS),
@@ -587,7 +588,7 @@ def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None
         defaults = cli.parse_args([])
         wanted = [x.strip().upper() for x in sports.split(",")] if sports else defaults.sports
         cfg = Config.load(root)
-        lines, _ = prizepicks.parse_projections(payload, cfg, wanted, now(), hours or defaults.hours)
+        lines, _ = prizepicks.parse(payload, cfg, wanted, now(), hours or defaults.hours)
         rows = {
             (l.player, cfg.stat_label(l.sport, l.stat), l.line, l.sport, matchup_label(game_id(l.sport, l.teams)))
             for l in lines if l.stat

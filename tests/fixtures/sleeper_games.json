@@ -1,0 +1,82 @@
+[
+ {
+  "status": "pre_game",
+  "date": "2026-12-23",
+  "start_time": 1798052400000,
+  "sport": "cfb",
+  "game_id": "1367998024973836288",
+  "season": "2026",
+  "season_type": "regular",
+  "metadata": {
+   "away_team": "ULL",
+   "date_time": "2026-12-23T19:00:00+00:00",
+   "home_team": "JVST",
+   "status": "created"
+  }
+ },
+ {
+  "status": "pre_game",
+  "date": "2026-12-23",
+  "start_time": 1798070400000,
+  "sport": "nba",
+  "game_id": "1393724036168548352",
+  "season": "2026",
+  "season_type": "regular",
+  "metadata": {
+   "away_team": {
+    "record": "17-12",
+    "team": "DET"
+   },
+   "home_team": {
+    "record": "17-11",
+    "team": "ATL"
+   },
+   "status": "scheduled"
+  }
+ },
+ {
+  "status": "pre_game",
+  "date": "2026-12-25",
+  "start_time": 1798221600000,
+  "sport": "nfl",
+  "game_id": "202611606",
+  "season": "2026",
+  "season_type": "regular",
+  "metadata": {
+   "away_team": "GB",
+   "date_time": "2026-12-25T18:00:00+00:00",
+   "home_team": "CHI",
+   "status": "scheduled"
+  }
+ },
+ {
+  "status": "pre_game",
+  "date": "2026-12-24",
+  "start_time": 1798161300000,
+  "sport": "nfl",
+  "game_id": "202611626",
+  "season": "2026",
+  "season_type": "regular",
+  "metadata": {
+   "away_team": "HOU",
+   "date_time": "2026-12-25T01:15:00+00:00",
+   "home_team": "PHI",
+   "status": "scheduled"
+  }
+ },
+ {
+  "status": "pre_game",
+  "date": "2026-12-25",
+  "start_time": 1798247700000,
+  "sport": "nfl",
+  "game_id": "202611630",
+  "season": "2026",
+  "season_type": "regular",
+  "metadata": {
+   "away_team": "LAR",
+   "date_time": "2026-12-26T01:15:00+00:00",
+   "home_team": "SEA",
+   "status": "scheduled"
+  }
+ }
+]

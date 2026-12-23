@@ -7,7 +7,7 @@ from typing import Iterable
 
 @dataclass(frozen=True)
 class Leg:
-    """A priced PrizePicks pick."""
+    """A priced pick on one platform."""
 
     sport: str
     game_id: str
@@ -20,6 +20,7 @@ class Leg:
     promo: bool = False
     modelled: bool = False  # probability extrapolated to a non-matching (promo) line
     promo_type: str = ""  # e.g. "taco", "manual"
+    platform: str = "prizepicks"
 
     @property
     def disagreement(self) -> float:
@@ -30,20 +31,21 @@ class Leg:
 
 
 @dataclass(frozen=True)
-class PPLine:
-    """A PrizePicks projection, as produced by the PrizePicks source."""
+class PlatformLine:
+    """One line on a platform's board, as produced by its adapter."""
 
     sport: str
     teams: frozenset[str]
     player: str
-    stat: str | None  # canonical stat, None if PrizePicks' stat_type is unmapped
+    stat: str | None  # canonical stat, None if the platform's own name for it is unmapped
     line: float
     odds_type: str = "standard"
     raw_stat: str = ""
-    sides: tuple[str, ...] = ("over", "under")  # sides PrizePicks allows
+    sides: tuple[str, ...] = ("over", "under")  # sides the platform allows
     start_time: datetime | None = None
     promo_type: str = ""  # PrizePicks discount_name, e.g. "taco"
     promo_line: float | None = None  # discounted (flash sale) line
+    platform: str = "prizepicks"
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,83 @@
+{
+ "10218": {
+  "player_id": "10218",
+  "first_name": "Xavier",
+  "last_name": "Hutchinson",
+  "full_name": "Xavier Hutchinson",
+  "team": "HOU",
+  "position": "WR",
+  "sport": "nfl"
+ },
+ "11628": {
+  "player_id": "11628",
+  "first_name": "Marvin",
+  "last_name": "Harrison Jr.",
+  "full_name": "Marvin Harrison Jr.",
+  "team": "HOU",
+  "position": "WR",
+  "sport": "nfl"
+ },
+ "12474": {
+  "player_id": "12474",
+  "first_name": "Woody",
+  "last_name": "Marks",
+  "full_name": "Woody Marks",
+  "team": "HOU",
+  "position": "RB",
+  "sport": "nfl"
+ },
+ "12501": {
+  "player_id": "12501",
+  "first_name": "Matthew",
+  "last_name": "Golden",
+  "full_name": "Matthew Golden",
+  "team": "GB",
+  "position": "WR",
+  "sport": "nfl"
+ },
+ "12534": {
+  "player_id": "12534",
+  "first_name": "Kyle",
+  "last_name": "Monangai",
+  "full_name": "Kyle Monangai",
+  "team": "CHI",
+  "position": "RB",
+  "sport": "nfl"
+ },
+ "421": {
+  "player_id": "421",
+  "first_name": "Matthew",
+  "last_name": "Stafford",
+  "full_name": "Matthew Stafford",
+  "team": "LAR",
+  "position": "QB",
+  "sport": "nfl"
+ },
+ "7525": {
+  "player_id": "7525",
+  "first_name": "DeVonta",
+  "last_name": "Smith",
+  "full_name": "DeVonta Smith",
+  "team": "PHI",
+  "position": "WR",
+  "sport": "nfl"
+ },
+ "9230": {
+  "player_id": "9230",
+  "first_name": "Tanner",
+  "last_name": "McKee",
+  "full_name": "Tanner McKee",
+  "team": "PHI",
+  "position": "QB",
+  "sport": "nfl"
+ },
+ "9758": {
+  "player_id": "9758",
+  "first_name": "C.J.",
+  "last_name": "Stroud",
+  "full_name": "C.J. Stroud",
+  "team": "HOU",
+  "position": "QB",
+  "sport": "nfl"
+ }
+}

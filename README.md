@@ -284,6 +284,7 @@ there are ignored by git.
 
 | File | What it holds | When to edit |
 |---|---|---|
+| `platforms.json` | The platforms the engine knows, and the payout model and table each uses | Rarely; PrizePicks is the only one so far |
 | `payouts.json` | Power/Flex multipliers by lineup size and number of hits | When PrizePicks changes payouts. Check against the app periodically |
 | `stats.json` | PrizePicks stat names → internal stats, and each stat's promo model | To support a new stat, or tune a promo spread (`cv`) |
 | `books.json` | Each book's market names → internal stats, and the regional host (`state`) | When a book renames a market or you add a stat |

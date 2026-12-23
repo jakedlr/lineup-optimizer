@@ -1,9 +1,9 @@
-"""Join PrizePicks lines to sportsbook markets and price them."""
+"""Join platform lines to sportsbook markets and price them."""
 
 from collections import defaultdict
 
 from .matching import Config, game_id
-from .models import BookMarket, Leg, PPLine, PromoLeg
+from .models import BookMarket, Leg, PlatformLine, PromoLeg
 from .odds import DEVIG_METHODS, devig
 from .promo_model import reprice
 
@@ -58,9 +58,9 @@ def _price_under(method: str, price, sides) -> Leg:
 
 
 def price_lines(
-    lines: list[PPLine], markets: list[BookMarket], cfg: Config, method: str = WORST
-) -> tuple[list[Leg], list[tuple[PPLine, str]]]:
-    """Price standard half-point PrizePicks lines against exact, two-sided book lines.
+    lines: list[PlatformLine], markets: list[BookMarket], cfg: Config, method: str = WORST
+) -> tuple[list[Leg], list[tuple[PlatformLine, str]]]:
+    """Price standard half-point lines against exact, two-sided book lines.
 
     Returns (legs, unmatched) where unmatched pairs each skipped line with a reason.
     Each priced line yields one leg on its more likely side.
@@ -92,6 +92,7 @@ def price_lines(
         legs.append(_price_under(method, lambda meth, side: _leg(
             line.sport, line.teams, line.player, line.stat, line.line,
             {m.book: devig(m.over_odds, m.under_odds, meth)[0] for m in two_sided}, side=side, sides=line.sides,
+            platform=line.platform,
         ), line.sides))
     return legs, unmatched
 

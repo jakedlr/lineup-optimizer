@@ -1,0 +1,47 @@
+{
+ "1809": {
+  "player_id": "1809",
+  "first_name": "John",
+  "last_name": "Collins",
+  "full_name": "John Collins",
+  "team": "DET",
+  "position": "PF",
+  "sport": "nba"
+ },
+ "1941": {
+  "player_id": "1941",
+  "first_name": "Kevin",
+  "last_name": "Huerter",
+  "full_name": "Kevin Huerter",
+  "team": "DET",
+  "position": "SG",
+  "sport": "nba"
+ },
+ "1961": {
+  "player_id": "1961",
+  "first_name": "Duncan",
+  "last_name": "Robinson",
+  "full_name": "Duncan Robinson",
+  "team": "DET",
+  "position": "SF",
+  "sport": "nba"
+ },
+ "2055": {
+  "player_id": "2055",
+  "first_name": "Nickeil",
+  "last_name": "Alexander-Walker",
+  "full_name": "Nickeil Alexander-Walker",
+  "team": "ATL",
+  "position": "SG",
+  "sport": "nba"
+ },
+ "4876": {
+  "player_id": "4876",
+  "first_name": "Kingston",
+  "last_name": "Flemings",
+  "full_name": "Kingston Flemings",
+  "team": "ATL",
+  "position": "PG",
+  "sport": "nba"
+ }
+}

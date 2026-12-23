@@ -288,7 +288,7 @@ def test_the_live_fetch_is_plain_http():
 
 
 def test_prizepicks_parses_standard_lines(cfg):
-    lines, promos = prizepicks.parse_projections(load("pp_projections.json"), cfg, ["NFL", "NBA"], NOW, 24)
+    lines, promos = prizepicks.parse(load("pp_projections.json"), cfg, ["NFL", "NBA"], NOW, 24)
     by = {(l.player, l.raw_stat): l for l in lines}
     maye = by[("Drake Maye", "Pass Yards")]
     assert maye.sport == "NFL" and maye.teams == GAME
@@ -298,24 +298,24 @@ def test_prizepicks_parses_standard_lines(cfg):
 
 
 def test_prizepicks_excludes_goblins_combos_and_other_sports(cfg):
-    lines, _ = prizepicks.parse_projections(load("pp_projections.json"), cfg, ["NFL", "NBA"], NOW, 24)
+    lines, _ = prizepicks.parse(load("pp_projections.json"), cfg, ["NFL", "NBA"], NOW, 24)
     assert all(l.odds_type == "standard" for l in lines)
     assert not any("+" in l.player for l in lines)  # combos
     assert {l.sport for l in lines} == {"NFL", "NBA"}
 
 
 def test_prizepicks_sport_filter(cfg):
-    lines, promos = prizepicks.parse_projections(load("pp_projections.json"), cfg, ["NBA"], NOW, 24)
+    lines, promos = prizepicks.parse(load("pp_projections.json"), cfg, ["NBA"], NOW, 24)
     assert {l.sport for l in lines} == {"NBA"} and promos == []
 
 
 def test_prizepicks_time_window(cfg):
-    lines, _ = prizepicks.parse_projections(load("pp_projections.json"), cfg, ["NFL", "NBA"], NOW, 5)
+    lines, _ = prizepicks.parse(load("pp_projections.json"), cfg, ["NFL", "NBA"], NOW, 5)
     assert {l.sport for l in lines} == {"NBA"}  # NBA 7pm ET is 4h away, NFL 8:15pm ET is 5.25h
 
 
 def test_prizepicks_taco_promo_becomes_promo_leg(cfg):
-    lines, promos = prizepicks.parse_projections(load("pp_projections.json"), cfg, ["NFL"], NOW, 24)
+    lines, promos = prizepicks.parse(load("pp_projections.json"), cfg, ["NFL"], NOW, 24)
     [taco] = promos
     assert (taco.player, taco.stat, taco.line, taco.side, taco.promo_type) == (
         "Caleb Williams", "pass_yards", 215.5, "over", "taco")
@@ -328,7 +328,7 @@ def test_prizepicks_over_only_sides(cfg):
     for p in payload["data"]:
         if p["id"] == "15900665":
             p["attributes"]["allowed_wager_types"] = "over"
-    lines, _ = prizepicks.parse_projections(payload, cfg, ["NFL"], NOW, 24)
+    lines, _ = prizepicks.parse(payload, cfg, ["NFL"], NOW, 24)
     maye = next(l for l in lines if l.player == "Drake Maye" and l.raw_stat == "Pass Yards")
     assert maye.sides == ("over",)
 

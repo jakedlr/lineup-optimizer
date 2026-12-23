@@ -1,0 +1,1283 @@
+{
+ "comboPackages": [],
+ "players": [
+  {
+   "id": 1793632,
+   "match": {
+    "id": 2686261,
+    "sport": {
+     "id": 2,
+     "sportName": "Basketball"
+    },
+    "league": {
+     "id": 0,
+     "leagueName": "National Basketball Association",
+     "leagueNameShort": "NBA",
+     "slug": "nba",
+     "sport": 2,
+     "popularity": 990.0,
+     "allowedPlayersPerMatch": 10,
+     "logo": "https://cdn.parlayplay.io/media/leagues/Basketball.svg"
+    },
+    "slug": "atlanta-hawks-detroit-pistons-2026-12-24-8cfbebbe-af45-4d5b-886f-3fac5b385ebb",
+    "homeTeam": {
+     "id": 43,
+     "teamname": "Atlanta Hawks",
+     "teamnameAbbr": "Hawks",
+     "teamAbbreviation": "ATL",
+     "color": "#C8102E",
+     "record": "17-11"
+    },
+    "awayTeam": {
+     "id": 40,
+     "teamname": "Detroit Pistons",
+     "teamnameAbbr": "Pistons",
+     "teamAbbreviation": "DET",
+     "color": "#C8102E",
+     "record": "17-12"
+    },
+    "scoreHome": 0,
+    "scoreAway": 0,
+    "matchPeriod": "",
+    "matchType": "regular",
+    "matchId": 2686261,
+    "matchDate": "2026-12-23T19:10:00-05:00",
+    "matchStatus": 0,
+    "matchName": null,
+    "timeLeft": "",
+    "timeToStart": "17h 12m"
+   },
+   "player": {
+    "id": 4744579,
+    "firstName": "Kingston",
+    "lastName": "Flemings",
+    "fullName": "Kingston Flemings",
+    "nameInitial": "K. Flemings",
+    "image": "https://cdn.parlayplay.io/media/players/kingston_fleming_26-27.PNG",
+    "position": "PG",
+    "popularity": 407.0,
+    "sport": {
+     "id": 2,
+     "sportName": "Basketball"
+    },
+    "team": {
+     "id": 43,
+     "teamname": "Atlanta Hawks",
+     "teamnameAbbr": "Hawks",
+     "teamAbbreviation": "ATL",
+     "color": "#C8102E",
+     "record": "17-11"
+    }
+   },
+   "stats": [
+    {
+     "challengeName": "Points",
+     "challengeOption": "bb_points",
+     "challengeUnits": "PTS",
+     "challengePopularity": "200.00",
+     "matchPeriods": [
+      "FG",
+      "H1",
+      "Q1"
+     ],
+     "statValue": 0.0,
+     "originalValue": null,
+     "liveStatValue": 0.0,
+     "defaultMultiplier": 1.77,
+     "isBoostedPayout": false,
+     "isPlayerPromo": false,
+     "promoDeadline": null,
+     "promoMaxEntry": 0.0,
+     "playerPromoId": 0,
+     "playerPromoType": null,
+     "promoTitle": null,
+     "altLineCount": 12,
+     "altLines": {
+      "market": "Player Points",
+      "values": [
+       {
+        "selectionPoints": 1.5,
+        "matchPeriod": "Q1",
+        "decimalPriceOver": 1.06,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 3.5,
+        "matchPeriod": "Q1",
+        "decimalPriceOver": 1.88,
+        "decimalPriceUnder": 1.69,
+        "showDefault": true,
+        "isMainLine": true,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 5.5,
+        "matchPeriod": "Q1",
+        "decimalPriceOver": 3.09,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 6.5,
+        "matchPeriod": "H1",
+        "decimalPriceOver": 1.78,
+        "decimalPriceUnder": 1.78,
+        "showDefault": true,
+        "isMainLine": true,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 7.5,
+        "matchPeriod": "Q1",
+        "decimalPriceOver": 5.27,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 9.5,
+        "matchPeriod": "Q1",
+        "decimalPriceOver": 6.75,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 9.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 1.2,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 11.5,
+        "matchPeriod": "Q1",
+        "decimalPriceOver": 16.73,
+        "decimalPriceUnder": 0.0,
+        "showDefault": false,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 12.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 1.67,
+        "decimalPriceUnder": 1.93,
+        "showDefault": true,
+        "isMainLine": true,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 14.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 2.22,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 19.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 4.62,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 24.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 9.23,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       }
+      ]
+     }
+    }
+   ],
+   "hasSlashedLine": false,
+   "hasPayoutBoost": false,
+   "altLineCount": 56
+  },
+  {
+   "id": 1793632,
+   "match": {
+    "id": 2686261,
+    "sport": {
+     "id": 2,
+     "sportName": "Basketball"
+    },
+    "league": {
+     "id": 0,
+     "leagueName": "National Basketball Association",
+     "leagueNameShort": "NBA",
+     "slug": "nba",
+     "sport": 2,
+     "popularity": 990.0,
+     "allowedPlayersPerMatch": 10,
+     "logo": "https://cdn.parlayplay.io/media/leagues/Basketball.svg"
+    },
+    "slug": "atlanta-hawks-detroit-pistons-2026-12-24-8cfbebbe-af45-4d5b-886f-3fac5b385ebb",
+    "homeTeam": {
+     "id": 43,
+     "teamname": "Atlanta Hawks",
+     "teamnameAbbr": "Hawks",
+     "teamAbbreviation": "ATL",
+     "color": "#C8102E",
+     "record": "17-11"
+    },
+    "awayTeam": {
+     "id": 40,
+     "teamname": "Detroit Pistons",
+     "teamnameAbbr": "Pistons",
+     "teamAbbreviation": "DET",
+     "color": "#C8102E",
+     "record": "17-12"
+    },
+    "scoreHome": 0,
+    "scoreAway": 0,
+    "matchPeriod": "",
+    "matchType": "regular",
+    "matchId": 2686261,
+    "matchDate": "2026-12-23T19:10:00-05:00",
+    "matchStatus": 0,
+    "matchName": null,
+    "timeLeft": "",
+    "timeToStart": "17h 12m"
+   },
+   "player": {
+    "id": 4744579,
+    "firstName": "Kingston",
+    "lastName": "Flemings",
+    "fullName": "Kingston Flemings",
+    "nameInitial": "K. Flemings",
+    "image": "https://cdn.parlayplay.io/media/players/kingston_fleming_26-27.PNG",
+    "position": "PG",
+    "popularity": 407.0,
+    "sport": {
+     "id": 2,
+     "sportName": "Basketball"
+    },
+    "team": {
+     "id": 43,
+     "teamname": "Atlanta Hawks",
+     "teamnameAbbr": "Hawks",
+     "teamAbbreviation": "ATL",
+     "color": "#C8102E",
+     "record": "17-11"
+    }
+   },
+   "stats": [
+    {
+     "challengeName": "3PT Made",
+     "challengeOption": "bb_threePointersMade",
+     "challengeUnits": "3PM",
+     "challengePopularity": "100.00",
+     "matchPeriods": [
+      "FG"
+     ],
+     "statValue": 0.0,
+     "originalValue": null,
+     "liveStatValue": 0.0,
+     "defaultMultiplier": 1.77,
+     "isBoostedPayout": false,
+     "isPlayerPromo": false,
+     "promoDeadline": null,
+     "promoMaxEntry": 0.0,
+     "playerPromoId": 0,
+     "playerPromoType": null,
+     "promoTitle": null,
+     "altLineCount": 3,
+     "altLines": {
+      "market": "Player Made Threes",
+      "values": [
+       {
+        "selectionPoints": 0.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 1.49,
+        "decimalPriceUnder": 2.21,
+        "showDefault": true,
+        "isMainLine": true,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 1.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 3.43,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 2.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 7.38,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       }
+      ]
+     }
+    }
+   ],
+   "hasSlashedLine": false,
+   "hasPayoutBoost": false,
+   "altLineCount": 56
+  },
+  {
+   "id": 1793632,
+   "match": {
+    "id": 2686261,
+    "sport": {
+     "id": 2,
+     "sportName": "Basketball"
+    },
+    "league": {
+     "id": 0,
+     "leagueName": "National Basketball Association",
+     "leagueNameShort": "NBA",
+     "slug": "nba",
+     "sport": 2,
+     "popularity": 990.0,
+     "allowedPlayersPerMatch": 10,
+     "logo": "https://cdn.parlayplay.io/media/leagues/Basketball.svg"
+    },
+    "slug": "atlanta-hawks-detroit-pistons-2026-12-24-8cfbebbe-af45-4d5b-886f-3fac5b385ebb",
+    "homeTeam": {
+     "id": 43,
+     "teamname": "Atlanta Hawks",
+     "teamnameAbbr": "Hawks",
+     "teamAbbreviation": "ATL",
+     "color": "#C8102E",
+     "record": "17-11"
+    },
+    "awayTeam": {
+     "id": 40,
+     "teamname": "Detroit Pistons",
+     "teamnameAbbr": "Pistons",
+     "teamAbbreviation": "DET",
+     "color": "#C8102E",
+     "record": "17-12"
+    },
+    "scoreHome": 0,
+    "scoreAway": 0,
+    "matchPeriod": "",
+    "matchType": "regular",
+    "matchId": 2686261,
+    "matchDate": "2026-12-23T19:10:00-05:00",
+    "matchStatus": 0,
+    "matchName": null,
+    "timeLeft": "",
+    "timeToStart": "17h 12m"
+   },
+   "player": {
+    "id": 4744579,
+    "firstName": "Kingston",
+    "lastName": "Flemings",
+    "fullName": "Kingston Flemings",
+    "nameInitial": "K. Flemings",
+    "image": "https://cdn.parlayplay.io/media/players/kingston_fleming_26-27.PNG",
+    "position": "PG",
+    "popularity": 407.0,
+    "sport": {
+     "id": 2,
+     "sportName": "Basketball"
+    },
+    "team": {
+     "id": 43,
+     "teamname": "Atlanta Hawks",
+     "teamnameAbbr": "Hawks",
+     "teamAbbreviation": "ATL",
+     "color": "#C8102E",
+     "record": "17-11"
+    }
+   },
+   "stats": [
+    {
+     "challengeName": "Pts + Reb + Ast",
+     "challengeOption": "bb_ptsRebAst",
+     "challengeUnits": "P+R+A",
+     "challengePopularity": "99.00",
+     "matchPeriods": [
+      "FG",
+      "H1",
+      "Q1"
+     ],
+     "statValue": 0.0,
+     "originalValue": null,
+     "liveStatValue": 0.0,
+     "defaultMultiplier": 1.77,
+     "isBoostedPayout": false,
+     "isPlayerPromo": false,
+     "promoDeadline": null,
+     "promoMaxEntry": 0.0,
+     "playerPromoId": 0,
+     "playerPromoType": null,
+     "promoTitle": null,
+     "altLineCount": 7,
+     "altLines": {
+      "market": "Player Points + Rebounds + Assists",
+      "values": [
+       {
+        "selectionPoints": 11.5,
+        "matchPeriod": "H1",
+        "decimalPriceOver": 1.78,
+        "decimalPriceUnder": 1.78,
+        "showDefault": true,
+        "isMainLine": true,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 19.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 1.21,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 23.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 1.78,
+        "decimalPriceUnder": 1.81,
+        "showDefault": true,
+        "isMainLine": true,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 24.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 1.94,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 29.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 3.59,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 34.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 6.73,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 39.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 13.07,
+        "decimalPriceUnder": 0.0,
+        "showDefault": false,
+        "isMainLine": false,
+        "isPromoLine": false
+       }
+      ]
+     }
+    }
+   ],
+   "hasSlashedLine": false,
+   "hasPayoutBoost": false,
+   "altLineCount": 56
+  },
+  {
+   "id": 1780764,
+   "match": {
+    "id": 2686435,
+    "sport": {
+     "id": 1,
+     "sportName": "Football"
+    },
+    "league": {
+     "id": 0,
+     "leagueName": "National Football League",
+     "leagueNameShort": "NFL",
+     "slug": "nfl",
+     "sport": 1,
+     "popularity": 989.0,
+     "allowedPlayersPerMatch": 10,
+     "logo": "https://cdn.parlayplay.io/media/leagues/Football.svg"
+    },
+    "slug": "philadelphia-eagles-houston-texans-2026-12-25-eabc4389-f24f-4929-b521-c749649d8ce1",
+    "homeTeam": {
+     "id": 2,
+     "teamname": "Philadelphia Eagles",
+     "teamnameAbbr": "Eagles",
+     "teamAbbreviation": "PHI",
+     "color": "#004C54",
+     "record": "4-10"
+    },
+    "awayTeam": {
+     "id": 23,
+     "teamname": "Houston Texans",
+     "teamnameAbbr": "Texans",
+     "teamAbbreviation": "HOU",
+     "color": "#A71930",
+     "record": "5-9"
+    },
+    "scoreHome": 0,
+    "scoreAway": 0,
+    "matchPeriod": "",
+    "matchType": "regular",
+    "matchId": 2686435,
+    "matchDate": "2026-12-24T20:15:00-05:00",
+    "matchStatus": 0,
+    "matchName": null,
+    "timeLeft": "",
+    "timeToStart": "1d 20h"
+   },
+   "player": {
+    "id": 2465829,
+    "firstName": "C.J.",
+    "lastName": "Stroud",
+    "fullName": "C.J. Stroud",
+    "nameInitial": "C. Stroud",
+    "image": "https://cdn.parlayplay.io/media/players/C.J._Stroud_Nov_2025.png",
+    "position": "QB",
+    "popularity": 994.0,
+    "sport": {
+     "id": 1,
+     "sportName": "Football"
+    },
+    "team": {
+     "id": 23,
+     "teamname": "Houston Texans",
+     "teamnameAbbr": "Texans",
+     "teamAbbreviation": "HOU",
+     "color": "#A71930",
+     "record": "5-9"
+    }
+   },
+   "stats": [
+    {
+     "challengeName": "Pass Yds",
+     "challengeOption": "fb_passYards",
+     "challengeUnits": "Ps Yd",
+     "challengePopularity": "400.00",
+     "matchPeriods": [
+      "FG",
+      "Q1",
+      "H1"
+     ],
+     "statValue": 0.0,
+     "originalValue": null,
+     "liveStatValue": 0.0,
+     "defaultMultiplier": 1.77,
+     "isBoostedPayout": false,
+     "isPlayerPromo": false,
+     "promoDeadline": null,
+     "promoMaxEntry": 0.0,
+     "playerPromoId": 0,
+     "playerPromoType": null,
+     "promoTitle": null,
+     "altLineCount": 67,
+     "altLines": {
+      "market": "Player Passing Yards",
+      "values": [
+       {
+        "selectionPoints": 19.5,
+        "matchPeriod": "Q1",
+        "decimalPriceOver": 1.06,
+        "decimalPriceUnder": 0.0,
+        "showDefault": false,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 24.5,
+        "matchPeriod": "Q1",
+        "decimalPriceOver": 1.1,
+        "decimalPriceUnder": 0.0,
+        "showDefault": false,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 29.5,
+        "matchPeriod": "Q1",
+        "decimalPriceOver": 1.2,
+        "decimalPriceUnder": 0.0,
+        "showDefault": false,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 34.5,
+        "matchPeriod": "Q1",
+        "decimalPriceOver": 1.27,
+        "decimalPriceUnder": 0.0,
+        "showDefault": false,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 39.5,
+        "matchPeriod": "Q1",
+        "decimalPriceOver": 1.43,
+        "decimalPriceUnder": 0.0,
+        "showDefault": false,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 44.5,
+        "matchPeriod": "Q1",
+        "decimalPriceOver": 1.55,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 49.5,
+        "matchPeriod": "Q1",
+        "decimalPriceOver": 1.75,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 50.5,
+        "matchPeriod": "Q1",
+        "decimalPriceOver": 1.79,
+        "decimalPriceUnder": 1.79,
+        "showDefault": true,
+        "isMainLine": true,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 54.5,
+        "matchPeriod": "Q1",
+        "decimalPriceOver": 1.93,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 59.5,
+        "matchPeriod": "Q1",
+        "decimalPriceOver": 2.13,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 64.5,
+        "matchPeriod": "Q1",
+        "decimalPriceOver": 2.38,
+        "decimalPriceUnder": 0.0,
+        "showDefault": false,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 69.5,
+        "matchPeriod": "Q1",
+        "decimalPriceOver": 2.67,
+        "decimalPriceUnder": 0.0,
+        "showDefault": false,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 69.5,
+        "matchPeriod": "H1",
+        "decimalPriceOver": 1.05,
+        "decimalPriceUnder": 0.0,
+        "showDefault": false,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 74.5,
+        "matchPeriod": "Q1",
+        "decimalPriceOver": 2.76,
+        "decimalPriceUnder": 0.0,
+        "showDefault": false,
+        "isMainLine": false,
+        "isPromoLine": false
+       }
+      ]
+     }
+    }
+   ],
+   "hasSlashedLine": false,
+   "hasPayoutBoost": false,
+   "altLineCount": 146
+  },
+  {
+   "id": 1780764,
+   "match": {
+    "id": 2686435,
+    "sport": {
+     "id": 1,
+     "sportName": "Football"
+    },
+    "league": {
+     "id": 0,
+     "leagueName": "National Football League",
+     "leagueNameShort": "NFL",
+     "slug": "nfl",
+     "sport": 1,
+     "popularity": 989.0,
+     "allowedPlayersPerMatch": 10,
+     "logo": "https://cdn.parlayplay.io/media/leagues/Football.svg"
+    },
+    "slug": "philadelphia-eagles-houston-texans-2026-12-25-eabc4389-f24f-4929-b521-c749649d8ce1",
+    "homeTeam": {
+     "id": 2,
+     "teamname": "Philadelphia Eagles",
+     "teamnameAbbr": "Eagles",
+     "teamAbbreviation": "PHI",
+     "color": "#004C54",
+     "record": "4-10"
+    },
+    "awayTeam": {
+     "id": 23,
+     "teamname": "Houston Texans",
+     "teamnameAbbr": "Texans",
+     "teamAbbreviation": "HOU",
+     "color": "#A71930",
+     "record": "5-9"
+    },
+    "scoreHome": 0,
+    "scoreAway": 0,
+    "matchPeriod": "",
+    "matchType": "regular",
+    "matchId": 2686435,
+    "matchDate": "2026-12-24T20:15:00-05:00",
+    "matchStatus": 0,
+    "matchName": null,
+    "timeLeft": "",
+    "timeToStart": "1d 20h"
+   },
+   "player": {
+    "id": 2465829,
+    "firstName": "C.J.",
+    "lastName": "Stroud",
+    "fullName": "C.J. Stroud",
+    "nameInitial": "C. Stroud",
+    "image": "https://cdn.parlayplay.io/media/players/C.J._Stroud_Nov_2025.png",
+    "position": "QB",
+    "popularity": 994.0,
+    "sport": {
+     "id": 1,
+     "sportName": "Football"
+    },
+    "team": {
+     "id": 23,
+     "teamname": "Houston Texans",
+     "teamnameAbbr": "Texans",
+     "teamAbbreviation": "HOU",
+     "color": "#A71930",
+     "record": "5-9"
+    }
+   },
+   "stats": [
+    {
+     "challengeName": "INTs Thrown",
+     "challengeOption": "fb_passInt",
+     "challengeUnits": "INT",
+     "challengePopularity": "350.00",
+     "matchPeriods": [
+      "FG"
+     ],
+     "statValue": 0.0,
+     "originalValue": null,
+     "liveStatValue": 0.0,
+     "defaultMultiplier": 1.77,
+     "isBoostedPayout": false,
+     "isPlayerPromo": false,
+     "promoDeadline": null,
+     "promoMaxEntry": 0.0,
+     "playerPromoId": 0,
+     "playerPromoType": null,
+     "promoTitle": null,
+     "altLineCount": 2,
+     "altLines": {
+      "market": "Player Interceptions",
+      "values": [
+       {
+        "selectionPoints": 0.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 1.88,
+        "decimalPriceUnder": 1.76,
+        "showDefault": true,
+        "isMainLine": true,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 1.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 4.32,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       }
+      ]
+     }
+    }
+   ],
+   "hasSlashedLine": false,
+   "hasPayoutBoost": false,
+   "altLineCount": 146
+  },
+  {
+   "id": 1780764,
+   "match": {
+    "id": 2686435,
+    "sport": {
+     "id": 1,
+     "sportName": "Football"
+    },
+    "league": {
+     "id": 0,
+     "leagueName": "National Football League",
+     "leagueNameShort": "NFL",
+     "slug": "nfl",
+     "sport": 1,
+     "popularity": 989.0,
+     "allowedPlayersPerMatch": 10,
+     "logo": "https://cdn.parlayplay.io/media/leagues/Football.svg"
+    },
+    "slug": "philadelphia-eagles-houston-texans-2026-12-25-eabc4389-f24f-4929-b521-c749649d8ce1",
+    "homeTeam": {
+     "id": 2,
+     "teamname": "Philadelphia Eagles",
+     "teamnameAbbr": "Eagles",
+     "teamAbbreviation": "PHI",
+     "color": "#004C54",
+     "record": "4-10"
+    },
+    "awayTeam": {
+     "id": 23,
+     "teamname": "Houston Texans",
+     "teamnameAbbr": "Texans",
+     "teamAbbreviation": "HOU",
+     "color": "#A71930",
+     "record": "5-9"
+    },
+    "scoreHome": 0,
+    "scoreAway": 0,
+    "matchPeriod": "",
+    "matchType": "regular",
+    "matchId": 2686435,
+    "matchDate": "2026-12-24T20:15:00-05:00",
+    "matchStatus": 0,
+    "matchName": null,
+    "timeLeft": "",
+    "timeToStart": "1d 20h"
+   },
+   "player": {
+    "id": 2465829,
+    "firstName": "C.J.",
+    "lastName": "Stroud",
+    "fullName": "C.J. Stroud",
+    "nameInitial": "C. Stroud",
+    "image": "https://cdn.parlayplay.io/media/players/C.J._Stroud_Nov_2025.png",
+    "position": "QB",
+    "popularity": 994.0,
+    "sport": {
+     "id": 1,
+     "sportName": "Football"
+    },
+    "team": {
+     "id": 23,
+     "teamname": "Houston Texans",
+     "teamnameAbbr": "Texans",
+     "teamAbbreviation": "HOU",
+     "color": "#A71930",
+     "record": "5-9"
+    }
+   },
+   "stats": [
+    {
+     "challengeName": "Rush + Rec TD",
+     "challengeOption": "fb_rushTdRecTd",
+     "challengeUnits": "R+R TD",
+     "challengePopularity": "384.00",
+     "matchPeriods": [
+      "FG",
+      "Q1",
+      "H1"
+     ],
+     "statValue": 0.0,
+     "originalValue": null,
+     "liveStatValue": 0.0,
+     "defaultMultiplier": 1.77,
+     "isBoostedPayout": false,
+     "isPlayerPromo": false,
+     "promoDeadline": null,
+     "promoMaxEntry": 0.0,
+     "playerPromoId": 0,
+     "playerPromoType": null,
+     "promoTitle": null,
+     "altLineCount": 5,
+     "altLines": {
+      "market": "Player Touchdowns",
+      "values": [
+       {
+        "selectionPoints": 0.5,
+        "matchPeriod": "H1",
+        "decimalPriceOver": 7.74,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": true,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 0.5,
+        "matchPeriod": "Q1",
+        "decimalPriceOver": 14.49,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": true,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 0.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 5.8,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": true,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 1.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 56.0,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 2.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 100.99,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       }
+      ]
+     }
+    }
+   ],
+   "hasSlashedLine": false,
+   "hasPayoutBoost": false,
+   "altLineCount": 146
+  },
+  {
+   "id": 1780711,
+   "match": {
+    "id": 2686435,
+    "sport": {
+     "id": 1,
+     "sportName": "Football"
+    },
+    "league": {
+     "id": 0,
+     "leagueName": "National Football League",
+     "leagueNameShort": "NFL",
+     "slug": "nfl",
+     "sport": 1,
+     "popularity": 989.0,
+     "allowedPlayersPerMatch": 10,
+     "logo": "https://cdn.parlayplay.io/media/leagues/Football.svg"
+    },
+    "slug": "philadelphia-eagles-houston-texans-2026-12-25-eabc4389-f24f-4929-b521-c749649d8ce1",
+    "homeTeam": {
+     "id": 2,
+     "teamname": "Philadelphia Eagles",
+     "teamnameAbbr": "Eagles",
+     "teamAbbreviation": "PHI",
+     "color": "#004C54",
+     "record": "4-10"
+    },
+    "awayTeam": {
+     "id": 23,
+     "teamname": "Houston Texans",
+     "teamnameAbbr": "Texans",
+     "teamAbbreviation": "HOU",
+     "color": "#A71930",
+     "record": "5-9"
+    },
+    "scoreHome": 0,
+    "scoreAway": 0,
+    "matchPeriod": "",
+    "matchType": "regular",
+    "matchId": 2686435,
+    "matchDate": "2026-12-24T20:15:00-05:00",
+    "matchStatus": 0,
+    "matchName": null,
+    "timeLeft": "",
+    "timeToStart": "1d 19h"
+   },
+   "player": {
+    "id": 4693785,
+    "firstName": "Woody",
+    "lastName": "Marks",
+    "fullName": "Woody Marks",
+    "nameInitial": "W. Marks",
+    "image": "https://cdn.parlayplay.io/media/players/woody-marks25.png",
+    "position": "RB",
+    "popularity": 649.0,
+    "sport": {
+     "id": 1,
+     "sportName": "Football"
+    },
+    "team": {
+     "id": 23,
+     "teamname": "Houston Texans",
+     "teamnameAbbr": "Texans",
+     "teamAbbreviation": "HOU",
+     "color": "#A71930",
+     "record": "5-9"
+    }
+   },
+   "stats": [
+    {
+     "challengeName": "Receptions",
+     "challengeOption": "fb_receptions",
+     "challengeUnits": "Rec",
+     "challengePopularity": "382.00",
+     "matchPeriods": [
+      "FG",
+      "Q1",
+      "H1"
+     ],
+     "statValue": 0.0,
+     "originalValue": null,
+     "liveStatValue": 0.0,
+     "defaultMultiplier": 1.77,
+     "isBoostedPayout": false,
+     "isPlayerPromo": false,
+     "promoDeadline": null,
+     "promoMaxEntry": 0.0,
+     "playerPromoId": 0,
+     "playerPromoType": null,
+     "promoTitle": null,
+     "altLineCount": 8,
+     "altLines": {
+      "market": "Player Receptions",
+      "values": [
+       {
+        "selectionPoints": 0.5,
+        "matchPeriod": "Q1",
+        "decimalPriceOver": 1.97,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": true,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 1.5,
+        "matchPeriod": "Q1",
+        "decimalPriceOver": 4.65,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 1.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 1.24,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 2.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 1.92,
+        "decimalPriceUnder": 1.71,
+        "showDefault": true,
+        "isMainLine": true,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 3.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 3.04,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 4.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 5.11,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 5.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 7.49,
+        "decimalPriceUnder": 0.0,
+        "showDefault": true,
+        "isMainLine": false,
+        "isPromoLine": false
+       },
+       {
+        "selectionPoints": 6.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 13.1,
+        "decimalPriceUnder": 0.0,
+        "showDefault": false,
+        "isMainLine": false,
+        "isPromoLine": false
+       }
+      ]
+     }
+    }
+   ],
+   "hasSlashedLine": false,
+   "hasPayoutBoost": false,
+   "altLineCount": 95
+  },
+  {
+   "id": 1779760,
+   "match": {
+    "id": 2701803,
+    "sport": {
+     "id": 271,
+     "sportName": "Darts"
+    },
+    "league": {
+     "id": 0,
+     "leagueName": "Darts",
+     "leagueNameShort": "Darts",
+     "slug": "darts",
+     "sport": 271,
+     "popularity": 50.0,
+     "allowedPlayersPerMatch": 1,
+     "logo": "https://cdn.parlayplay.io/media/leagues/Darts.svg"
+    },
+    "slug": "niko-springer-ryuta-arihara-2026-12-23-none",
+    "homeTeam": {
+     "id": 1069455,
+     "teamname": "Niko Springer",
+     "teamnameAbbr": "Springer",
+     "teamAbbreviation": "Springer",
+     "color": "",
+     "record": ""
+    },
+    "awayTeam": {
+     "id": 1165268,
+     "teamname": "Ryuta Arihara",
+     "teamnameAbbr": "Arihara",
+     "teamAbbreviation": "RArihara",
+     "color": "",
+     "record": ""
+    },
+    "scoreHome": 0,
+    "scoreAway": 0,
+    "matchPeriod": "",
+    "matchType": "event",
+    "matchId": 2701803,
+    "matchDate": "2026-12-23T07:45:00-05:00",
+    "matchStatus": 0,
+    "matchName": null,
+    "timeLeft": "",
+    "timeToStart": "16h 26m"
+   },
+   "player": {
+    "id": 4969261,
+    "firstName": "Niko",
+    "lastName": "Springer",
+    "fullName": "Niko Springer",
+    "nameInitial": "N. Springer",
+    "image": "https://cdn.parlayplay.io/media/players/Niko_Springer_July_2026.png",
+    "position": "PL",
+    "popularity": 200.0,
+    "sport": {
+     "id": 271,
+     "sportName": "Darts"
+    },
+    "team": {
+     "id": 1069455,
+     "teamname": "Niko Springer",
+     "teamnameAbbr": "Springer",
+     "teamAbbreviation": "Springer",
+     "color": "",
+     "record": ""
+    }
+   },
+   "stats": [
+    {
+     "challengeName": "Player 180s",
+     "challengeOption": "da_player180s",
+     "challengeUnits": "180s",
+     "challengePopularity": "50.00",
+     "matchPeriods": [
+      "FG"
+     ],
+     "statValue": 0.0,
+     "originalValue": null,
+     "liveStatValue": 0.0,
+     "defaultMultiplier": 1.77,
+     "isBoostedPayout": false,
+     "isPlayerPromo": false,
+     "promoDeadline": null,
+     "promoMaxEntry": 0.0,
+     "playerPromoId": 0,
+     "playerPromoType": null,
+     "promoTitle": null,
+     "altLineCount": 1,
+     "altLines": {
+      "market": "Player 180s",
+      "values": [
+       {
+        "selectionPoints": 4.5,
+        "matchPeriod": "FG",
+        "decimalPriceOver": 1.98,
+        "decimalPriceUnder": 1.63,
+        "showDefault": true,
+        "isMainLine": true,
+        "isPromoLine": false
+       }
+      ]
+     }
+    }
+   ],
+   "hasSlashedLine": false,
+   "hasPayoutBoost": false,
+   "altLineCount": 1
+  }
+ ]
+}
