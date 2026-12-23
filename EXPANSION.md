@@ -164,8 +164,24 @@ Payout models are defined in §5.
     | 8 | sixes 0.625, eight 0.6455 | 1% |
 
     The figure the app shows for a miss is an average over which pick missed.
-  - **Still needed** [probe]: one ladder of five to eight picks near 3x, all different games. It tests the numbers above,
-    which were fixed before it was seen, and then tightens the Flex weights.
+  - **Test passed** on a fourth ladder, seen after the numbers above were committed (`438c391`): alternate lines at 2.90,
+    3.96, 3.31, 3.11, 3.72, 3.73, all different games. The first pick slid to 2.89 and then 2.88 while the slips were built;
+    the app's own banner ($114.40, then $1,220.90) shows both moves.
+
+    | Picks | Max: rule / app | Flex, all hit: rule / app | Flex, misses in the app |
+    |---|---|---|---|
+    | 2 | 11.48 / 11.48 | none | |
+    | 3 | 40.91 / 40.91 | 11.37 / 11.37 | 3.66 |
+    | 4 | 122.52 / 122.52 | 38.88 / 38.88 | 9.43 |
+    | 5 | 490.67 / 490.67 | 155.31 / 155.29 | 15.72 / 2.69 |
+    | 6 | capped | capped | 27.17 / 5.31 |
+
+    For misses the rule comes out 0.3 to 1.2% above the app, even at three picks, where the rule is exact. So the gap is in how the
+    app averages over which pick missed, not in the weights.
+  - **Cap** [probe]: at six picks (1,824x by the rule) the app showed Max 1000x, $10,000 on $10, and Flex 600x. Whether the limit is a
+    multiple or an amount isn't known. Cap Max at 1000x and Flex at 600x and say so. Ordinary slips stay far below: eight picks at
+    1.78 pay about 121x.
+  - **Not tested:** Flex weights at seven and eight picks, which rest on one slip each.
 - **Flex** [official]: from three picks, one miss allowed; from five picks, two. Offered only when its payout is at least
   1.25x. That's a condition on the slip, not a floor on each tier: B paid 1.13 for two correct.
 - **Voids** [official]: a push or a player who doesn't play drops out and the rest is regraded; a 2-pick is refunded.
