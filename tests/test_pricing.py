@@ -185,3 +185,27 @@ def test_a_leg_belongs_to_its_line_s_platform(cfg):
     lines = [pp("Drake Maye", line=249.5, platform=p) for p in ("prizepicks", "sleeper")]
     legs, _ = price_lines(lines, [mkt("draftkings", "Drake Maye", line=249.5)], cfg)
     assert [l.platform for l in legs] == ["prizepicks", "sleeper"]
+
+
+# --- pick multipliers -----------------------------------------------------------
+
+EVEN_44_56 = dict(over=127.27, under=-127.27)  # no margin: over 44%, under 56% under every devig method
+
+
+@pytest.mark.parametrize("method", ["worst", "multiplicative"])
+def test_the_side_worth_more_is_played_though_the_other_is_likelier(cfg, method):
+    line = pp(platform="sleeper", multipliers={"over": 2.30, "under": 1.63})  # worth 1.012 against 0.913
+    [leg], _ = price_lines([line], [mkt(**EVEN_44_56)], cfg, method)
+    assert (leg.side, leg.multiplier, leg.platform) == ("over", 2.30, "sleeper")
+    assert leg.prob == pytest.approx(0.44, abs=1e-4)
+
+
+def test_a_side_the_platform_does_not_offer_is_never_played(cfg):
+    line = pp(sides=("under",), multipliers={"under": 1.63})
+    [leg], _ = price_lines([line], [mkt(**EVEN_44_56)], cfg)
+    assert (leg.side, leg.multiplier) == ("under", 1.63)
+
+
+def test_a_line_its_platform_already_ruled_out_is_unpriced_for_that_reason(cfg):
+    legs, unmatched = price_lines([pp(unpriced="no start time")], [mkt()], cfg)
+    assert legs == [] and [reason for _, reason in unmatched] == ["no start time"]

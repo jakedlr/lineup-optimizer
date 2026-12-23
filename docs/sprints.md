@@ -677,3 +677,19 @@ slip check and Betr moved to `EXPANSION.md` §12; Underdog is now Sprint 15, and
 **Correction (2026-12-23):** an earlier version of this entry called Sleeper's rule confirmed, from one slip. Two more
 slips paid 8% and 12% over the product of their multipliers. One matching slip isn't a rule: fit on several, then check on
 one that wasn't used.
+
+## Sprint 14: Sleeper, and the overview
+
+**Goal:** the first run that compares two platforms. Sleeper covers **NBA and NHL only**: its NFL feed doesn't match the app
+(Sprint 13), so NFL lines from it are left out and the run says so. PrizePicks still covers NFL.
+
+**Done criteria**
+- [x] The per-pick payout model pays what the app showed on every ladder in `EXPANSION.md` §3: Max to the cent or so, Flex within
+      1% when all hit, capped at 1000x and 600x
+- [x] A line is played on the side with the higher `p × m`; the best slip equals brute force on 9 games
+- [ ] Sleeper's board is read from its public feed, with player names kept for a day and start times from the game picker
+- [ ] One run shows both platforms, asks for odds once for both, and either can fail alone
+- [ ] `board.json` moves to `boards/prizepicks.json`, and an old `latest.json` still opens
+- [ ] `./getOdds --platform sleeper` and `--board PLATFORM=PATH` work; PrizePicks alone stays the CLI's default
+- [ ] The overview, with a platform's detail below it (desktop) or in its place (phone), signed off from screenshots
+- [ ] README, DESIGN and the page's title updated; review done, fixes in a second commit

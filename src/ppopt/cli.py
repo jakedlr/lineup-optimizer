@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .matching import Config, config_file, game_id, matchup_label, parse_promo_leg
-from .payouts import break_even, load_payouts
+from .payouts import FixedTable, load_payouts
 from .progress import BOOK_NAMES, raise_first_error
 from .pricing import PRICING_METHODS, WORST, PromoError, price_lines, price_promo
 from .slips import best_slips
@@ -127,7 +127,8 @@ def run(args: argparse.Namespace, root: Path, payload: dict, markets: list, now:
     `parsed` is the board's (lines, feed promos) when the caller has already parsed it."""
     cfg = Config.load(root)
     platform = platform_for(root)
-    table = load_payouts(args.payouts or config_file(root, platform.payouts))
+    model = FixedTable(load_payouts(args.payouts or config_file(root, platform.payouts)))
+    table = model.table
     warnings = []
 
     lines, feed_promos = parsed or platform.adapter.parse(payload, cfg, args.sports, now, args.hours)
@@ -165,9 +166,9 @@ def run(args: argparse.Namespace, root: Path, payload: dict, markets: list, now:
     else:
         ref_type, ref_size = min(
             ((t, n) for t in slip_types for n in table[t]),
-            key=lambda ts: break_even(table[ts[0]][ts[1]], ts[1], args.boost),
+            key=lambda ts: model.break_even(*ts, args.boost),
         )
-    ref_be = break_even(table[ref_type][ref_size], ref_size, args.boost)
+    ref_be = model.break_even(ref_type, ref_size, args.boost)
 
     seen_games, leg_rows = set(), []
     for leg in legs:
@@ -178,7 +179,7 @@ def run(args: argparse.Namespace, root: Path, payload: dict, markets: list, now:
         leg_rows.append(row)
 
     slips = best_slips(
-        legs, table, args.stake, bonus=args.bonus, boost=args.boost,
+        legs, model, args.stake, bonus=args.bonus, boost=args.boost,
         types=[args.type] if args.type else None, sizes=[args.size] if args.size else None,
     )
 

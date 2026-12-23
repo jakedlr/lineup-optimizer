@@ -1,12 +1,21 @@
 import itertools
+import math
+import random
 
 import pytest
 
 from ppopt.models import Leg
-from ppopt.slips import best_slip, best_slips
+from ppopt.payouts import FixedTable, PerPick
+from ppopt.slips import best_slips
+from ppopt.slips import best_slip as best_slip_under
 
 POWER = {2: {2: 3.0}, 3: {3: 6.0}, 4: {4: 10.0}}
-TABLE = {"power": POWER, "flex": {3: {3: 3.0, 2: 1.0}}}
+TABLE = FixedTable({"power": POWER, "flex": {3: {3: 3.0, 2: 1.0}}})
+
+
+def best_slip(legs, slip_type, tiers, stake):
+    size = max(tiers)
+    return best_slip_under(legs, FixedTable({slip_type: {size: tiers}}), slip_type, size, stake)
 
 
 def leg(game, prob, player=None, promo=False):
@@ -112,3 +121,50 @@ def test_best_slips_passes_promo_options():
     legs = [leg(g, 0.6) for g in "AB"]
     boosted = best_slips(legs, TABLE, stake=10, types=["power"], sizes=[2], boost=1.4)[0]
     assert boosted.ev == pytest.approx(10 * (0.36 * (1 + 1.4 * 2) - 1))
+
+
+# --- platforms that price picks individually --------------------------------------------------
+
+SLEEPER = PerPick({"max": {2: {2: 1.0}, 3: {3: 1.08}, 5: {5: 1.1235}},
+                   "flex": {3: {2: 1.0}, 5: {3: 0.72, 4: 0.19, 5: 0.235}}}, caps={"max": 1000, "flex": 600})
+
+
+def paying(game, prob, multiplier, player):
+    return Leg(sport="NBA", game_id=game, player=player, stat="points", line=20.5, side="over", prob=prob,
+               multiplier=multiplier, platform="sleeper")
+
+
+def test_a_longer_shot_that_pays_enough_beats_a_likelier_leg_in_the_same_game():
+    legs = [paying("A", 0.60, 1.55, "likelier"), paying("A", 0.45, 2.20, "worth more"), paying("B", 0.55, 1.80, "b")]
+    slip = best_slip_under(legs, SLEEPER, "max", 2, stake=10)
+    assert {l.player for l in slip.legs} == {"worth more", "b"}
+    # 0.45 x 2.20 = 0.99 and 0.55 x 1.80 = 0.99: a slip worth 0.9801 of its stake.
+    assert slip.ev == pytest.approx(-0.199)
+
+
+def _slow_ev(combo, weights):
+    """Every outcome in turn: what the hits pay, times how likely that outcome is."""
+    n, total = len(combo), 0.0
+    for hits in itertools.product((True, False), repeat=n):
+        chance = 1.0
+        for leg, hit in zip(combo, hits):
+            chance *= leg.prob if hit else 1 - leg.prob
+        won = [leg.multiplier for leg, hit in zip(combo, hits) if hit]
+        for k, weight in weights.items():
+            groups = list(itertools.combinations(range(n), k))
+            total += chance * weight * sum(math.prod(won_group) for won_group in itertools.combinations(won, k)) / len(groups)
+    return 10 * (total - 1)
+
+
+@pytest.mark.parametrize("seed", range(4))
+@pytest.mark.parametrize("slip_type, size", [("max", 3), ("flex", 3), ("max", 5), ("flex", 5)])
+def test_a_per_pick_slip_matches_brute_force_on_nine_games(seed, slip_type, size):
+    rng = random.Random(seed)
+    legs = []
+    for game in "ABCDEFGHI":
+        for n in range(rng.choice((1, 2))):
+            multiplier = round(rng.uniform(1.5, 3.2), 2)
+            legs.append(paying(game, rng.uniform(0.85, 1.1) / multiplier, multiplier, f"{game}{n}"))
+    best = max(_slow_ev(combo, SLEEPER.table[slip_type][size]) for combo in itertools.combinations(legs, size)
+               if len({l.game_id for l in combo}) == size)
+    assert best_slip_under(legs, SLEEPER, slip_type, size, stake=10).ev == pytest.approx(best)

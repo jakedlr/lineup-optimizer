@@ -1,0 +1,21 @@
+{
+  "_note": "Sleeper's payouts, slip type -> picks -> size of combination -> weight. The entry is spread over every combination of that size, and each one made only of hits pays its multipliers' product: a slip pays weight x (sum of those products) / (number of combinations), added over the sizes. Read off the app on 2026-12-23 (EXPANSION.md, section 3). 'caps' is the most a slip type pays, times the stake, as seen on a $10 entry.",
+  "max": {
+    "2": {"2": 1.0},
+    "3": {"3": 1.08},
+    "4": {"4": 1.04},
+    "5": {"5": 1.1235},
+    "6": {"6": 1.12},
+    "7": {"7": 1.15},
+    "8": {"8": 1.20}
+  },
+  "flex": {
+    "3": {"2": 1.0},
+    "4": {"3": 1.08},
+    "5": {"3": 0.72, "4": 0.19, "5": 0.235},
+    "6": {"4": 0.593, "6": 0.60},
+    "7": {"5": 0.577, "7": 0.624},
+    "8": {"6": 0.625, "8": 0.6455}
+  },
+  "caps": {"max": 1000, "flex": 600}
+}

@@ -366,7 +366,8 @@ Underdog's Flex tables it gave up 0.41–0.50 of stake on average, so this is th
 - **All legs must hit:** best leg per game by `p × m`, then the top N. This is exact.
 - **Flex on a base table:** ranking by `p × m` alone lost up to 0.12 of stake. Shortlist the top 18 legs by `p × m`,
   then try every combination with one leg per game. A shortlist of 12 lost at most 0.03.
-- **Sleeper Flex:** decide once its rule is known (§3).
+- **Sleeper Flex:** also the top N by `p × m`, and exact: legs are independent, so the average payout is a sum of products of
+  `p × m`. Only a slip that passes the payout cap can be beaten by another; its EV still counts the cap.
 - **Every platform:** at most one leg per game and one promo leg per slip, as today. That already satisfies "at least
   two teams".
 

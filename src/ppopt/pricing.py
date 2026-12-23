@@ -26,11 +26,7 @@ def _index(markets: list[BookMarket], cfg: Config) -> dict[tuple, list[BookMarke
     return idx
 
 
-def _leg(sport, teams, player, stat, line, book_over: dict[str, float], side=None, sides=("over", "under"), **kw) -> Leg:
-    p_over = sum(book_over.values()) / len(book_over)
-    if side is None:
-        best = "over" if p_over >= 0.5 else "under"
-        side = best if best in sides else sides[0]
+def _leg(sport, teams, player, stat, line, book_over: dict[str, float], side: str, **kw) -> Leg:
     flip = (lambda p: p) if side == "over" else (lambda p: 1 - p)
     return Leg(
         sport=sport,
@@ -39,22 +35,18 @@ def _leg(sport, teams, player, stat, line, book_over: dict[str, float], side=Non
         stat=stat,
         line=line,
         side=side,
-        prob=flip(p_over),
+        prob=flip(sum(book_over.values()) / len(book_over)),
         book_probs={b: flip(p) for b, p in book_over.items()},
         **kw,
     )
 
 
 def _price_under(method: str, price, sides) -> Leg:
-    """Price a leg under one devig method, or under worst-case devig.
-
-    `price(method, side)` prices the leg; side None lets it pick the likelier side.
-    Worst case takes each side's least likely pricing and plays the better of those.
-    """
-    if method != WORST:
-        return price(method, None)
-    worst = (min((price(m, side) for m in DEVIG_METHODS), key=lambda leg: leg.prob) for side in sides)
-    return max(worst, key=lambda leg: leg.prob)
+    """The side worth more (probability x pick multiplier) of those the platform allows, priced under one devig
+    method or under worst-case devig: each side's least likely pricing. `price(method, side)` prices a side."""
+    methods = DEVIG_METHODS if method == WORST else (method,)
+    priced = (min((price(m, side) for m in methods), key=lambda leg: leg.prob) for side in sides)
+    return max(priced, key=lambda leg: leg.worth)
 
 
 def price_lines(
@@ -63,11 +55,14 @@ def price_lines(
     """Price standard half-point lines against exact, two-sided book lines.
 
     Returns (legs, unmatched) where unmatched pairs each skipped line with a reason.
-    Each priced line yields one leg on its more likely side.
+    Each priced line yields one leg, on the side worth more.
     """
     idx = _index(markets, cfg)
     legs, unmatched = [], []
     for line in lines:
+        if line.unpriced:
+            unmatched.append((line, line.unpriced))
+            continue
         if line.odds_type != "standard":
             unmatched.append((line, "not standard"))
             continue
@@ -91,8 +86,8 @@ def price_lines(
             continue
         legs.append(_price_under(method, lambda meth, side: _leg(
             line.sport, line.teams, line.player, line.stat, line.line,
-            {m.book: devig(m.over_odds, m.under_odds, meth)[0] for m in two_sided}, side=side, sides=line.sides,
-            platform=line.platform,
+            {m.book: devig(m.over_odds, m.under_odds, meth)[0] for m in two_sided}, side=side,
+            platform=line.platform, multiplier=line.multipliers.get(side, 1.0),
         ), line.sides))
     return legs, unmatched
 
@@ -116,7 +111,7 @@ def price_promo(
 
     model, cv = cfg.stat_model(promo.sport, promo.stat)
 
-    def price(method: str, _side) -> Leg:
+    def price(method: str, side: str) -> Leg:
         by_book = defaultdict(list)
         for m in two_sided:
             by_book[m.book].append((m, devig(m.over_odds, m.under_odds, method)[0]))
@@ -133,7 +128,7 @@ def price_promo(
 
         return _leg(
             promo.sport, promo.teams, promo.player, promo.stat, promo.line, book_over,
-            side=promo.side, promo=True, modelled=modelled, promo_type=promo.promo_type,
+            side=side, promo=True, modelled=modelled, promo_type=promo.promo_type,
         )
 
     return _price_under(method, price, (promo.side,))

@@ -1,12 +1,14 @@
 """Best-slip construction: one leg per game, at most one promo leg.
 
-Slip EV is symmetric and non-decreasing in every leg probability, so the best
-N-leg slip is the top N of the per-game best legs. Promo legs are handled by
-also trying each promo leg alongside the best non-promo legs from other games.
+Slip EV never falls when a leg's worth (win probability x pick multiplier; on a fixed table, just the probability)
+rises, so the best N-leg slip is the top N of the per-game best legs. That holds for Sleeper's Flex too: what it pays
+on average is a sum of products of its legs' worths. The one exception is a slip whose payout passes the platform's
+cap: its EV counts the cap, but a slip of shorter shots may beat it. Promo legs are handled by also trying each promo
+leg alongside the best non-promo legs from other games.
 """
 
 from .models import Leg, Slip
-from .payouts import slip_ev
+from .payouts import FixedTable, PerPick
 
 
 def _best_per_game(legs: list[Leg], exclude_game: str | None = None) -> list[Leg]:
@@ -14,21 +16,21 @@ def _best_per_game(legs: list[Leg], exclude_game: str | None = None) -> list[Leg
     for leg in legs:
         if leg.game_id == exclude_game:
             continue
-        if leg.game_id not in best or leg.prob > best[leg.game_id].prob:
+        if leg.game_id not in best or leg.worth > best[leg.game_id].worth:
             best[leg.game_id] = leg
-    return sorted(best.values(), key=lambda l: l.prob, reverse=True)
+    return sorted(best.values(), key=lambda l: l.worth, reverse=True)
 
 
 def best_slip(
     legs: list[Leg],
+    model: FixedTable | PerPick,
     slip_type: str,
-    tiers: dict[int, float],
+    size: int,
     stake: float,
     bonus: bool = False,
     boost: float | None = None,
 ) -> Slip | None:
-    """Highest-EV slip of the size implied by `tiers`, or None if too few games."""
-    size = max(tiers)
+    """Highest-EV slip of this type and size under the payout model, or None if too few games."""
     regular = [l for l in legs if not l.promo]
 
     candidates = [_best_per_game(regular)[:size]]
@@ -39,7 +41,7 @@ def best_slip(
     for chosen in candidates:
         if len(chosen) < size:
             continue
-        ev, pct = slip_ev([l.prob for l in chosen], tiers, stake, bonus=bonus, boost=boost)
+        ev, pct = model.ev([(l.prob, l.multiplier) for l in chosen], slip_type, stake, bonus=bonus, boost=boost)
         if best is None or ev > best.ev:
             best = Slip(slip_type, tuple(chosen), ev, pct)
     return best
@@ -47,28 +49,28 @@ def best_slip(
 
 def best_slips(
     legs: list[Leg],
-    table: dict[str, dict[int, dict[int, float]]],
+    model: FixedTable | PerPick,
     stake: float,
     bonus: bool = False,
     boost: float | None = None,
     types: list[str] | None = None,
     sizes: list[int] | None = None,
 ) -> list[Slip]:
-    """Best slip for every type/size in the payout table, sorted by EV.
+    """Best slip for every type/size the payout model offers, sorted by EV.
 
     Bonus entries are Power-only: PrizePicks pays bonus Flex lineups on a
     different (undocumented, player-unfavourable) structure.
     """
     slips = []
-    for slip_type, by_size in table.items():
+    for slip_type, by_size in model.table.items():
         if types and slip_type not in types:
             continue
         if bonus and slip_type == "flex":
             continue
-        for size, tiers in by_size.items():
+        for size in by_size:
             if sizes and size not in sizes:
                 continue
-            slip = best_slip(legs, slip_type, tiers, stake, bonus=bonus, boost=boost)
+            slip = best_slip(legs, model, slip_type, size, stake, bonus=bonus, boost=boost)
             if slip:
                 slips.append(slip)
     return sorted(slips, key=lambda s: s.ev, reverse=True)

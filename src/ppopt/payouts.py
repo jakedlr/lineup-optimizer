@@ -1,10 +1,18 @@
 """Payout tables, promo adjustments and slip EV.
 
-A tier table maps number of hits -> payout multiplier on the stake,
+What a slip pays depends on its platform's payout model: `FixedTable` or `PerPick`, which share an interface:
+  table                                       {slip type: {size: ...}}, the slips the platform offers
+  ev(picks, slip_type, stake, bonus, boost)   (EV in dollars, EV as a fraction of stake); picks are (win probability,
+                                              pick multiplier) pairs
+  break_even(slip_type, size, boost)          what each pick must be worth (probability x multiplier) for zero EV
+
+On a fixed table, a tier table maps number of hits -> payout multiplier on the stake,
 e.g. a 6-pick Flex is {6: 25.0, 5: 2.0, 4: 0.4}.
 """
 
 import json
+import math
+from itertools import product
 from pathlib import Path
 
 SLIP_TYPES = ("power", "flex")
@@ -79,3 +87,70 @@ def break_even(tiers: dict[int, float], size: int, boost: float | None = None) -
         else:
             hi = mid
     return (lo + hi) / 2
+
+
+class FixedTable:
+    """Pays by size and number of hits (PrizePicks)."""
+
+    def __init__(self, table: dict[str, dict[int, dict[int, float]]]):
+        self.table = table
+
+    def ev(self, picks, slip_type: str, stake: float, bonus: bool = False, boost: float | None = None):
+        return slip_ev([p for p, _ in picks], self.table[slip_type][len(picks)], stake, bonus=bonus, boost=boost)
+
+    def break_even(self, slip_type: str, size: int, boost: float | None = None) -> float:
+        return break_even(self.table[slip_type][size], size, boost)
+
+
+def _sums_of_products(values) -> list[float]:
+    """For k = 0..n, the sum over every combination of k values of their product."""
+    sums = [1.0]
+    for v in values:
+        sums = [a + b * v for a, b in zip([*sums, 0.0], [0.0, *sums])]
+    return sums
+
+
+class PerPick:
+    """Pays by the multipliers of the picks that hit (Sleeper). The entry is spread over combinations of the picks:
+    `table[slip_type][size]` weights each size of combination, and one made only of hits pays its product."""
+
+    def __init__(self, table: dict[str, dict[int, dict[int, float]]], caps: dict[str, float]):
+        self.table, self.caps = table, caps
+
+    def _uncapped(self, slip_type: str, size: int, values) -> float:
+        sums = _sums_of_products(values)
+        return sum(w * sums[k] / math.comb(size, k) for k, w in self.table[slip_type][size].items() if k < len(sums))
+
+    def payout(self, slip_type: str, size: int, hits) -> float:
+        """The multiple of its stake a slip of `size` picks pays when just the picks with these multipliers hit."""
+        return min(self._uncapped(slip_type, size, hits), self.caps.get(slip_type, math.inf))
+
+    def ev(self, picks, slip_type: str, stake: float, bonus: bool = False, boost: float | None = None):
+        if bonus or boost is not None:
+            raise ValueError("promos aren't priced on platforms that pay by the pick yet")
+        size = len(picks)
+        if self._uncapped(slip_type, size, [m for _, m in picks]) <= self.caps.get(slip_type, math.inf):
+            # Picks from different games are independent, so a product's average is the product of the averages.
+            back = self._uncapped(slip_type, size, [p * m for p, m in picks])
+        else:  # the cap bites on some outcomes: go through them all (256 at most)
+            back = 0.0
+            for hits in product((True, False), repeat=size):
+                chance = math.prod(p if hit else 1 - p for (p, _), hit in zip(picks, hits))
+                back += chance * self.payout(slip_type, size, [m for (_, m), hit in zip(picks, hits) if hit])
+        return stake * (back - 1), back - 1
+
+    def break_even(self, slip_type: str, size: int, boost: float | None = None) -> float:
+        lo, hi = 0.0, 2.0
+        for _ in range(100):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if self._uncapped(slip_type, size, [mid] * size) < 1 else (lo, mid)
+        return (lo + hi) / 2
+
+
+def load_per_pick(path: str | Path) -> PerPick:
+    """A per-pick payout file (sleeper_payouts.json) as its payout model."""
+    raw = {k: v for k, v in json.loads(Path(path).read_text()).items() if not k.startswith("_")}
+    caps = {slip_type: float(cap) for slip_type, cap in raw.pop("caps", {}).items()}
+    return PerPick({slip_type: {int(size): {int(k): float(w) for k, w in weights.items()}
+                                for size, weights in sizes.items()}
+                    for slip_type, sizes in raw.items()}, caps)

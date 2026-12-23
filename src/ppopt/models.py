@@ -21,6 +21,12 @@ class Leg:
     modelled: bool = False  # probability extrapolated to a non-matching (promo) line
     promo_type: str = ""  # e.g. "taco", "manual"
     platform: str = "prizepicks"
+    multiplier: float = 1.0  # its pick multiplier; 1.0 where every pick pays alike
+
+    @property
+    def worth(self) -> float:
+        """What the pick brings a slip on average, as a share of its stake: legs and sides are ranked by it."""
+        return self.prob * self.multiplier
 
     @property
     def disagreement(self) -> float:
@@ -46,6 +52,8 @@ class PlatformLine:
     promo_type: str = ""  # PrizePicks discount_name, e.g. "taco"
     promo_line: float | None = None  # discounted (flash sale) line
     platform: str = "prizepicks"
+    multipliers: dict[str, float] = field(default_factory=dict, compare=False, hash=False)  # side -> pick multiplier
+    unpriced: str = ""  # why its platform's own data rules the line out, e.g. "no start time"
 
 
 @dataclass(frozen=True)

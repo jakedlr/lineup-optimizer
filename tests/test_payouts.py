@@ -103,3 +103,66 @@ def test_break_even_flex_six(table):
     ev, _ = slip_ev([p] * 6, table["flex"][6], stake=1)
     assert ev == pytest.approx(0.0, abs=1e-9)
     assert 0.5 < p < 0.6
+
+
+# --- picks that pay individually (Sleeper) ----------------------------------------------------
+# Every figure below was read off the app (EXPANSION.md §3), not worked out here.
+
+NFL = (1.77, 1.62, 1.79, 1.86, 1.78, 1.78, 6.09, 1.87)
+NHL = (1.78, 1.78, 1.81, 1.81, 1.75)
+UNFITTED = (2.88, 3.96, 3.31, 3.11, 3.72)  # seen after the rule was written down
+
+
+def sleeper():
+    from ppopt.payouts import load_per_pick
+
+    return load_per_pick(Path(__file__).resolve().parents[1] / "sleeper_payouts.json")
+
+
+@pytest.mark.parametrize("multipliers, paid", [
+    (NFL[:2], 2.86), (NFL[:3], 5.54), (NFL[:4], 9.92), (NFL[:5], 19.09), (NFL[:6], 33.87), (NFL[:7], 211.84),
+    (NFL, 413.36), (NHL[:3], 6.19), (NHL[:4], 10.79), (NHL, 20.40),
+    ((2.90, 3.96), 11.48), ((2.89, 3.96, 3.31), 40.91), ((2.89, 3.96, 3.31, 3.11), 122.52), (UNFITTED, 490.67),
+    ((2.11, 1.85, 1.65), 6.95), ((1.78, 2.10, 1.82, 1.60, 1.78, 1.75), 37.97),
+])
+def test_max_pays_what_sleeper_showed(multipliers, paid):
+    assert sleeper().payout("max", len(multipliers), multipliers) == pytest.approx(paid, rel=0.001, abs=0.01)
+
+
+@pytest.mark.parametrize("multipliers, paid", [
+    (NFL[:3], 2.98), (NFL[:4], 5.87), (NFL[:5], 9.78), (NFL[:6], 23.94), (NFL[:7], 142.50), (NFL, 279.40),
+    (NHL[:3], 3.20), (NHL[:4], 6.25), (NHL, 10.30),
+    ((2.89, 3.96, 3.31), 11.37), ((2.89, 3.96, 3.31, 3.11), 38.88), (UNFITTED, 155.29),
+    ((2.11, 1.85, 1.65), 3.48), ((1.78, 2.10, 1.82, 1.60, 1.78, 1.75), 26.62),
+])
+def test_flex_pays_what_sleeper_showed_when_every_pick_hits(multipliers, paid):
+    assert sleeper().payout("flex", len(multipliers), multipliers) == pytest.approx(paid, rel=0.01)
+
+
+def test_flex_pays_only_the_combinations_that_hit():
+    # The unfitted ladder's 3-pick, one miss: the app showed 3.66, its average over which pick missed.
+    picks = (2.89, 3.96, 3.31)
+    misses = [sleeper().payout("flex", 3, picks[:i] + picks[i + 1:]) for i in range(3)]
+    assert sum(misses) / 3 == pytest.approx(3.66, rel=0.04)
+    assert sleeper().payout("flex", 3, picks[:1]) == 0
+
+
+@pytest.mark.parametrize("slip_type, cap", [("max", 1000), ("flex", 600)])
+def test_a_sleeper_payout_is_capped(slip_type, cap):
+    longshots = (2.88, 3.96, 3.31, 3.11, 3.72, 3.73)  # 1,824x by the rule; the app stopped at 1000x and 600x
+    assert sleeper().payout(slip_type, 6, longshots) == cap
+
+
+def test_the_cap_counts_in_the_ev():
+    capped = sleeper().ev([(1.0, 4.0)] * 6, "max", 10)  # certain to hit, 4,096x and more without the cap
+    assert capped == (pytest.approx(9990), pytest.approx(999))
+
+
+@pytest.mark.parametrize("slip_type, size, needed", [("max", 2, 0.562), ("max", 3, 0.548)])
+def test_what_a_usual_sleeper_pick_needs_to_break_even(slip_type, size, needed):
+    assert sleeper().break_even(slip_type, size) / 1.78 == pytest.approx(needed, abs=0.0006)
+
+
+def test_a_per_pick_flex_breaks_even_where_equal_picks_are_worth_the_stake():
+    worth = sleeper().break_even("flex", 5)
+    assert sleeper().ev([(worth / 1.78, 1.78)] * 5, "flex", 10)[0] == pytest.approx(0, abs=1e-6)
