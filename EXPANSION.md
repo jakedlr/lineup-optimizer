@@ -129,27 +129,48 @@ Payout models are defined in §5.
   | 2 | 2.86 | 1.00 | 1.00 | none |
   | 3 | 5.54 | 1.079–1.081 | 1.08 | 2.98 / 0.99 |
   | 4 | 9.92 | 1.039–1.040 | 1.04 | 5.87 / 1.46 |
-  | 5 | 19.09 | 1.123–1.124 | **1.07 or 1.1235** | 9.78 / 1.94 / 0.39 |
+  | 5 | 19.09 | 1.123–1.124 | **1.1235** | 9.78 / 1.94 / 0.39 |
   | 6 | 33.87 | 1.120 | 1.12 | 23.94 / 1.92 / 0.38 |
   | 7 | 211.84 | 1.150 | 1.15 | 142.50 / 5.58 / 0.78 |
   | 8 | 413.36 | 1.200 | 1.20 | 279.40 / 10.37 / 1.24 |
 
-  - **Max = product × size bonus**, digits cut off. It fits every slip with picks from different games. A slip with a free
-    pick got no bonus.
-  - The NBA ladder pays a further 1.0303 at four, six and seven picks. It held two Spurs from the fourth pick on, so that
-    is probably a same-game adjustment. Our slips hold one leg per game.
-  - **Open, five picks:** this ladder says 1.1235; the NBA one says 1.07 once the 1.0303 is taken out. 1.07 × 1.05 = 1.1235.
-  - **Flex, three and four picks:** the entry is spread over every combination one pick smaller, each paid with its own
-    size bonus (1.00 for pairs, 1.08 for threes). All six 3-picks fit, and the 4-pick with different games.
-  - **Flex, six to eight:** fits a share on the combinations two picks smaller and a share on the whole slip, about 0.6 ×
-    the plain product each (0.58–0.65). The shares aren't exact yet, and five picks has a different mix. The figure shown for a miss is
-    an average over which pick missed.
-  - **Still needed** [probe]: sizes 5 to 8 twice more, once with near-equal multipliers and once with every one near 3x.
+  A third ladder, NHL, multipliers seen in the app: 1.78, 1.78, 1.81, 1.81, 1.75, 1.78, 1.78, 1.79. The sixth pick is the
+  fifth's teammate and the eighth is the seventh's.
+
+  | Picks | Max | Max / (product × size bonus) | Flex by misses |
+  |---|---|---|---|
+  | 3 | 6.19 | 1.00 | 3.20 / 1.07 |
+  | 4 | 10.79 | 1.00 | 6.25 / 1.56 |
+  | 5 | 20.40 | 1.00 | 10.30 / 2.03 / 0.41 |
+  | 6 | 32.33 | 0.893 | 20.86 / 1.88 / 0.37 |
+  | 7 | 59.09 | 0.893 | 38.24 / 2.98 / 0.49 |
+  | 8 | 104.50 | 0.845 | 67.42 / 4.56 / 0.65 |
+
+  - **Max = product × size bonus**, digits cut off: 1, 1.08, 1.04, 1.1235, 1.12, 1.15, 1.20 for two to eight picks. It fits
+    every promo-free slip whose picks are from different games. Seven and eight rest on one such slip each. A slip with a
+    free pick got no bonus.
+  - **Same-game picks change the payout**, down (0.893 here) or up (1.030 on the NBA ladder). Our slips hold one leg per
+    game, so they don't need it.
+  - **Flex** spreads the entry over combinations. With all hit it pays the sum of `weight × mean product of the combinations
+    that size`; with misses, only the combinations made of hits pay. Weights, bonuses included:
+
+    | Picks | Weights by combination size | Known to |
+    |---|---|---|
+    | 3 | pairs 1.00 | exact |
+    | 4 | threes 1.08 | exact |
+    | 5 | threes 0.72, fours 0.19, five 0.235 | about 2%, 10%, 3% each; the tiers fit closer |
+    | 6 | fours 0.593, six 0.60 | 1% |
+    | 7 | fives 0.577, seven 0.624 | 1% |
+    | 8 | sixes 0.625, eight 0.6455 | 1% |
+
+    The figure the app shows for a miss is an average over which pick missed.
+  - **Still needed** [probe]: one ladder of five to eight picks near 3x, all different games. It tests the numbers above,
+    which were fixed before it was seen, and then tightens the Flex weights.
 - **Flex** [official]: from three picks, one miss allowed; from five picks, two. Offered only when its payout is at least
   1.25x. That's a condition on the slip, not a floor on each tier: B paid 1.13 for two correct.
 - **Voids** [official]: a push or a player who doesn't play drops out and the rest is regraded; a 2-pick is refunded.
-- **Does the feed match the app?** [probe] On 2026-12-23 it did for eleven NBA props, and for NFL fantasy points (3) and
-  targets (2). It **didn't** for NFL passing yards (4 of 4, at 10:21 and again at 13:41: Love 263.5 against 265.5, Young
+- **Does the feed match the app?** [probe] On 2026-12-23 it did for eleven NBA props, twelve NHL props (every one
+  checked, line and multiplier) and NFL fantasy points (3) and targets (2). It **didn't** for NFL passing yards (4 of 4, at 10:21 and again at 13:41: Love 263.5 against 265.5, Young
   226.5 / 227.5, McKee 176.5 / 178.5, DeVito's multipliers) or rush + receiving touchdowns (2 of 2: 1.62 against 1.70,
   6.09 / 6.06). Higgins' longest reception was in the app and not in the feed. Until this is explained, treat those NFL
   stats as unpriced and say so.
