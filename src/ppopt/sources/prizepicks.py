@@ -29,6 +29,10 @@ def read_feed(raw: bytes) -> dict:
     return payload
 
 
+def count(payload: dict) -> int:
+    return len(payload["data"])
+
+
 def fetch_raw(http: Http) -> bytes:
     """The board as the partner feed serves it, fresh (never from the odds cache) and unread: check it with
     read_feed. Raises FetchError if the request fails (network errors included); a cancelled run is not one."""

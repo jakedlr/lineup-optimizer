@@ -26,6 +26,10 @@ class FetchError(RuntimeError):
     """A request failed, was blocked, or did not return JSON."""
 
 
+class Refused(FetchError):
+    """A 403 taken as an answer: asked once, and not again."""
+
+
 def scrapling_fetch(url: str) -> tuple[int, bytes, dict]:
     """Fetch over TLS-impersonating HTTP with Scrapling's Fetcher. Returns status, body and response headers."""
     from scrapling.fetchers import Fetcher
@@ -244,12 +248,35 @@ class Http:
         """The JSON at `url`, from the odds cache while it's fresh, else fetched live and cached."""
         return self._get_json(url)[0]
 
-    def get_bytes(self, url: str) -> bytes:
+    def get_bytes(self, url: str, refusal_is_final: bool = False) -> bytes:
         """The body at `url` as served, always fetched live and never from or into the odds cache (for responses
-        that aren't odds, such as the board)."""
+        that aren't odds, such as the board). With `refusal_is_final`, a 403 fails at once instead of after one
+        slower retry."""
         self._check()
-        body = self._fetch_live(url)
+        body = self._fetch_live(url, refusal_is_final=refusal_is_final)
         self._tick("")
+        return body
+
+    def get_kept(self, url: str, max_age: float) -> bytes:
+        """The body at `url`, kept for `max_age` seconds apart from the odds cache (so fresh odds don't fetch it
+        again): for what hardly changes, such as player names. When fetching it again fails, the old copy does;
+        a refusal is final, copy or not."""
+        path = self.cache_dir / "kept" / self._cache_path(url).name
+        if path.exists() and time.time() - path.stat().st_mtime < max_age:
+            return path.read_bytes()
+        try:
+            body = self.get_bytes(url, refusal_is_final=True)
+            json.loads(body)
+        except Refused:
+            raise
+        except (FetchError, ValueError, OSError):
+            if path.exists():
+                return path.read_bytes()
+            raise
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(f"{path.stem}.{os.getpid()}.{threading.get_ident()}.tmp")
+        tmp.write_bytes(body)
+        tmp.replace(path)
         return body
 
     def _get_json(self, url: str, book: str = "") -> tuple[object, bool]:
@@ -279,7 +306,7 @@ class Http:
         self._tick(book)
         return data, True
 
-    def _fetch_live(self, url: str, book: str = "") -> bytes:
+    def _fetch_live(self, url: str, book: str = "", refusal_is_final: bool = False) -> bytes:
         """The body of a 200 answer at `url`, fetched live: counted, paced, and backed off once if pushed back."""
         with self._lock:
             self._live_requests += 1
@@ -288,6 +315,8 @@ class Http:
         pacer = self._pacer(book or urlsplit(url).netloc)
         with pacer:
             status, body, *rest = self.fetch(url)
+        if status == REFUSED and refusal_is_final:
+            raise Refused(f"refused: HTTP {status} from {url}")
         if status in PUSHED_BACK:
             status, body = self._back_off(url, book, pacer, status, rest[0] if rest else {})
         if status != 200:

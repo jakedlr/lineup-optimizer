@@ -1,5 +1,5 @@
 {
-  "_note": "Per sport: 'prizepicks' maps PrizePicks stat_type names to canonical stats (verify names against samples/projections.json); 'models' sets the promo-line distribution per canonical stat. cv = assumed coefficient of variation for the normal model.",
+  "_note": "Per sport: one mapping per platform, from its own stat names to canonical stats ('prizepicks': stat_type, verify against samples/projections.json; 'sleeper': wager_type); 'models' sets the promo-line distribution per canonical stat. cv = assumed coefficient of variation for the normal model.",
   "NBA": {
     "prizepicks": {
       "Points": "points",
@@ -14,6 +14,19 @@
       "Steals": "steals",
       "Blks+Stls": "blocks_steals",
       "Turnovers": "turnovers"
+    },
+    "sleeper": {
+      "points": "points",
+      "rebounds": "rebounds",
+      "assists": "assists",
+      "pts_reb_ast": "pts_rebs_asts",
+      "points_and_rebounds": "pts_rebs",
+      "points_and_assists": "pts_asts",
+      "rebounds_and_assists": "rebs_asts",
+      "threes_made": "threes",
+      "blocks": "blocks",
+      "steals": "steals",
+      "blocks_and_steals": "blocks_steals"
     },
     "models": {
       "points": {
@@ -206,6 +219,14 @@
       "Assists": "assists",
       "Goalie Saves": "saves",
       "Blocked Shots": "blocked_shots"
+    },
+    "sleeper": {
+      "shots": "shots_on_goal",
+      "points": "points",
+      "goals": "goals",
+      "assists": "assists",
+      "saves": "saves",
+      "blocked_shots": "blocked_shots"
     },
     "models": {
       "shots_on_goal": {

@@ -687,7 +687,7 @@ one that wasn't used.
 - [x] The per-pick payout model pays what the app showed on every ladder in `EXPANSION.md` §3: Max to the cent or so, Flex within
       1% when all hit, capped at 1000x and 600x
 - [x] A line is played on the side with the higher `p × m`; the best slip equals brute force on 9 games
-- [ ] Sleeper's board is read from its public feed, with player names kept for a day and start times from the game picker
+- [x] Sleeper's board is read from its public feed, with player names kept for a day and start times from the game picker
 - [ ] One run shows both platforms, asks for odds once for both, and either can fail alone
 - [ ] `board.json` moves to `boards/prizepicks.json`, and an old `latest.json` still opens
 - [ ] `./getOdds --platform sleeper` and `--board PLATFORM=PATH` work; PrizePicks alone stays the CLI's default
