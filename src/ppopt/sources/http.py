@@ -5,6 +5,7 @@ from collections import Counter
 from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor
 import json
+import logging
 import os
 import random
 import threading
@@ -15,6 +16,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from ..progress import RunCancelled, raise_first_error
+
+log = logging.getLogger(__name__)
 
 
 def no_props_warning(book: str, sport: str, games: int) -> str:
@@ -366,6 +369,7 @@ class Http:
         """The book (for a request made by no book, the host) pushed back: hold all its requests for the wait it
         asked for (or one pause), slow it to one request at a time, then retry this request once, in turn like any
         other. Only a 429 is a rate limit."""
+        log.warning("pushed back: HTTP %s from %s", status, urlsplit(url).netloc)
         if status == RATE_LIMITED:
             with self._lock:
                 self._rate_limited.add(book)

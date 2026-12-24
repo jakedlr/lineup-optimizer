@@ -652,3 +652,12 @@ def test_a_cancelled_run_does_not_stop_the_next_run_on_a_shared_http(tmp_path):
     with http.stops_with(None):  # outside any run (the page fetching a board)
         assert http.get_bytes(BOARD_URL)
     assert http.get_bytes(BOARD_URL)
+
+
+@pytest.mark.parametrize("status", [429, 403])
+def test_being_pushed_back_is_logged_even_when_the_retry_works(tmp_path, caplog, status):
+    """The report doesn't say a platform did, so the app's log is the only place to see it."""
+    answers = iter([(status, b"", {}), (200, b"{}", {})])
+    http = Http(tmp_path, fetch=lambda url: next(answers), sleep=lambda s: None)
+    assert http.get_bytes("https://feed.example/lines?key=1") == b"{}"
+    assert [r.getMessage() for r in caplog.records] == [f"pushed back: HTTP {status} from feed.example"]
