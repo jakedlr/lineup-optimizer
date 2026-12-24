@@ -8,6 +8,7 @@ has the best slip: it fetches the boards and the odds itself. A command-line ver
 |---|---|---|---|
 | **PrizePicks** | NFL, NBA, NHL, MLB | fetched, or uploaded if that fails | a fixed table by lineup size and hits |
 | **Sleeper** | NBA, NHL | fetched | each pick has its own multiplier (e.g. 1.78x), and the lineup pays their product, adjusted for size |
+| **Underdog** (Champions) | NFL, NBA, NHL, MLB | fetched | a table by lineup size and misses, times a modifier per pick (e.g. 1.06x). Not guaranteed, so its EV is **estimated** |
 
 > **Disclaimer.** This project is for educational and informational purposes only. Nothing it
 > outputs is financial, betting or any other kind of advice, and its probabilities are estimates
@@ -97,7 +98,7 @@ Under −113), and those prices reveal how likely each outcome is. This tool use
 4. **Score each pick.** Every line gets a win probability (averaged across books) and
    an *edge*: how far that probability is above what you need to break even.
 5. **Build lineups.** Using the platform's own payouts, it finds the highest-EV lineup of each type
-   (Power and Flex; Sleeper calls Power *Max*) for every size, using **at most one pick per game** so that picks don't influence
+   (Power and Flex; Sleeper calls Power *Max*, Underdog *Standard*) for every size, using **at most one pick per game** so that picks don't influence
    each other.
 
 On PrizePicks, promos are supported too: free/bonus entries, payout boosts, and discounted "promo" lines
@@ -132,9 +133,12 @@ board is more than 30 minutes old.
 - **Edge**: Prob minus the per-pick break-even of the reference lineup (shown at the top).
   Positive means the pick beats break-even for that lineup. For `--bonus`, break-even is still
   calculated as a regular cash entry, since a free entry never loses money.
-- **Pays** (Sleeper): what the pick multiplies the payout by. A likely pick at a low multiplier can be worth less than
+- **Pays** (Sleeper, Underdog): what the pick multiplies the payout by. A likely pick at a low multiplier can be worth less than
   an unlikely one at a high multiplier, so picks are ranked by probability × multiplier, and each has its own
   break-even.
+- **Estimated** (Underdog): winners share a pool, so a win can pay less than the app shows. EV counts 95% of it. That
+  figure is a guess, and a few points' difference can turn a profitable slip into a losing one: see `payout_factor`
+  under [Configuration files](#configuration-files).
 - **Matchup**: the two teams in the pick's game, listed alphabetically (e.g. `CHI vs NE`), so it
   doesn't show which team is home. Best slips show it too, alongside the sport.
 - **Books**: each book's probability. *books differ* flags a gap of 3 percentage points or more.
@@ -189,7 +193,7 @@ and how to save the board from your browser instead; then pass it with
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--platform ID` | `prizepicks` | Platform to price: `prizepicks` or `sleeper`. Repeat it to compare them |
+| `--platform ID` | `prizepicks` | Platform to price: `prizepicks`, `sleeper` or `underdog`. Repeat it to compare them |
 | `--board PLATFORM=PATH` | – | Read a platform's board from a saved file instead of fetching it. Repeatable |
 | `--pp-file PATH` | – | The same as `--board prizepicks=PATH`: use a board saved from your browser instead of fetching one (the fallback) |
 | `--sports LIST` | `NFL,NBA,NHL,MLB` | Comma-separated leagues |
@@ -217,7 +221,7 @@ and how to save the board from your browser instead; then pass it with
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--type power\|flex` | both | Only show this lineup type (`power` is Max on Sleeper) |
+| `--type power\|flex` | both | Only show this lineup type (`power` is Max on Sleeper, Standard on Underdog) |
 | `--size 2-8` | all | Only show this lineup size |
 | `--ref-slip TYPEN` | lowest break-even | Lineup whose break-even sets each pick's *edge*, e.g. `flex6`, `power2` |
 | `--top N` | `25` | Number of picks to list |
@@ -256,6 +260,7 @@ and how to save the board from your browser instead; then pass it with
 | **[Scrapling](https://github.com/D4Vinci/Scrapling)** | Fetches the sportsbooks' internal JSON feeds with browser-like TLS fingerprints, which plain `requests` gets blocked on. |
 | **Sportsbooks' internal JSON feeds** (FanDuel, DraftKings) | Free and detailed, and far more stable than scraping web pages. FanDuel's prop prices are widely seen as sharp. Using two books adds a cross-check. A paid odds API was considered and set aside on cost. |
 | **Sleeper's public feed** | Its lines, pick multipliers and game times, read without an account ([ADR 0005](docs/adr/0005-no-platform-accounts.md)). |
+| **Underdog's public feed** | Its lines, modifiers and game times, read without an account, one request per league. |
 | **PrizePicks partner feed** | The same projections JSON the PrizePicks website uses (line types, allowed sides, promo lines), served from PrizePicks' partner endpoint, which isn't behind the website feed's bot protection ([ADR 0002](docs/adr/0002-board-from-partner-feed.md)). |
 | **argparse** | Standard-library CLI parsing, with built-in support for mutually exclusive options (used for promotions). |
 | **pytest** | Simple tests. All maths was written test-first, and the scrapers are tested against saved real responses in `tests/fixtures/`, so the suite runs offline. |
@@ -276,12 +281,15 @@ These are deliberate choices, not oversights:
   payout. That's complex enough to leave out, so they're skipped.
 - **Standard lines only.** Goblins, demons and multi-player combos are excluded.
 - **One side per line: the one worth more.** Where every pick pays alike (PrizePicks) that's the more likely side.
-  Where each side has its own multiplier (Sleeper) it's the side with the higher probability × multiplier. Lines
+  Where each side has its own multiplier (Sleeper, Underdog) it's the side with the higher probability × multiplier. Lines
   offered on one side only are listed on that side.
 - **Payouts are read off each app, with a date.** `platforms.json` records when they were last compared. Check a
   payout in the app before trusting an EV that looks too good.
 - **Sleeper covers NBA and NHL only.** Its public NFL lines didn't match its app, and MLB hasn't been checked, so
   both are left out and the page says so.
+- **Underdog's EV is an estimate.** It guarantees no payout, so EV counts 95% of what its app shows, an adjustable guess.
+  Only settled entries can measure it. The multipliers on its NBA pick buttons differ from the modifiers its payouts use;
+  the app uses the modifiers.
 - **Books are averaged.** A pick's probability is the average across the books that price that
   exact line. Disagreement is shown, but a pick is never dropped for it.
 - **Bonus entries are Power-only.** PrizePicks pays Flex lineups on bonus entries with a
@@ -311,6 +319,7 @@ there are ignored by git.
 |---|---|---|
 | `platforms.json` | The platforms the engine knows, and the payout model and table each uses | When a platform renames its slips, or after rechecking its payouts |
 | `sleeper_payouts.json` | What Sleeper pays by size over its pick multipliers, and its payout caps | When Sleeper changes payouts |
+| `underdog_payouts.json` | What Underdog shows by size and hits, and `payout_factor`, the share of it EV counts on | After winning entries settle: divide what they paid by what they showed. Or when Underdog changes payouts |
 | `payouts.json` | PrizePicks' Power/Flex multipliers by lineup size and number of hits | When PrizePicks changes payouts. Check against the app periodically |
 | `stats.json` | Each platform's stat names → internal stats, and each stat's promo model | To support a new stat, or tune a promo spread (`cv`) |
 | `books.json` | Each book's market names → internal stats, and the regional host (`state`) | When a book renames a market or you add a stat |

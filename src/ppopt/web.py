@@ -95,7 +95,8 @@ def report_by_platform(report: dict) -> dict:
 
     entry = {
         "id": "prizepicks", "name": "PrizePicks", "status": "ok" if legs else "nothing_priced",
-        "reason": "" if legs else "none of its lines matched a sportsbook line", "estimated": False, "board": None,
+        "reason": "" if legs else "none of its lines matched a sportsbook line", "estimated": False,
+        "payout_factor": None, "board": None,
         "promo": None if mode == "cash" else mode, "left_out": {},
         **{k: report[k] for k in own},
         "legs": paying(legs),
@@ -622,7 +623,8 @@ def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None
         def report(progress: Progress, announce) -> dict:
             chosen = cli.platforms_for(args, root)
             names = [p.name for p in chosen]
-            progress.step(f"Fetching the {' and '.join(names)} board{'s' if len(names) > 1 else ''}")
+            listed = " and ".join(filter(None, [", ".join(names[:-1]), names[-1]]))
+            progress.step(f"Fetching the {listed} board{'s' if len(names) > 1 else ''}")
 
             def board(platform: Platform) -> cli.Board:
                 # The run keeps the board it fetched (or fell back to): a later save can't change what it reports on.

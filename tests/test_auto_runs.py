@@ -34,7 +34,7 @@ SETTINGS = {"sports": ["NBA", "NHL"], "stake": 20.0, "hours": 12.0, "devig": "sh
 def test_settings_are_the_cli_defaults_until_saved(tmp_path):
     assert make(tmp_path).get("/api/settings").json() == {
         "sports": ["NFL", "NBA", "NHL", "MLB"], "stake": 10.0, "hours": 24, "devig": "worst", "ref_slip": None,
-        "platforms": ["prizepicks", "sleeper"], "saved": False, "updated_at": None}
+        "platforms": ["prizepicks", "sleeper", "underdog"], "saved": False, "updated_at": None}
 
 
 def test_saved_settings_come_back_and_survive_a_restart(tmp_path):
@@ -894,7 +894,7 @@ def test_patching_settings_merges_onto_the_defaults_when_none_are_saved(tmp_path
     r = client.patch("/api/settings", json={"stake": 25})
     assert r.status_code == 200
     expected = {"sports": ["NFL", "NBA", "NHL", "MLB"], "stake": 25.0, "hours": 24, "devig": "worst",
-                "ref_slip": None, "platforms": ["prizepicks", "sleeper"], "saved": True, "updated_at": NOW.isoformat()}
+                "ref_slip": None, "platforms": ["prizepicks", "sleeper", "underdog"], "saved": True, "updated_at": NOW.isoformat()}
     assert r.json() == expected
     assert client.get("/api/settings").json() == expected
     assert client.get("/api/status").json()["settings_updated_at"] == NOW.isoformat()

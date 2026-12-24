@@ -1,0 +1,21 @@
+{
+  "_note": "Underdog's payouts, slip type -> picks -> hits -> multiple of the entry. 'power' is what the app calls Standard. Each is multiplied by the modifiers of the picks that hit. Read off the app on 2026-12-23 (EXPANSION.md, section 3). 'payout_factor' is a guess: winners share a pool, so an entry may pay less (or more) than the app shows, and EV counts this share of it. To measure it, divide what your winning entries paid by what they showed.",
+  "payout_factor": 0.95,
+  "power": {
+    "2": {"2": 3.5},
+    "3": {"3": 6.5},
+    "4": {"4": 12.0},
+    "5": {"5": 20.0},
+    "6": {"6": 35.0},
+    "7": {"7": 65.0},
+    "8": {"8": 120.0}
+  },
+  "flex": {
+    "3": {"3": 3.25, "2": 1.09},
+    "4": {"4": 7.2, "3": 1.4},
+    "5": {"5": 10.0, "4": 2.5},
+    "6": {"6": 25.0, "5": 2.6, "4": 0.25},
+    "7": {"7": 40.0, "6": 2.75, "5": 0.5},
+    "8": {"8": 80.0, "7": 3.0, "6": 1.0}
+  }
+}

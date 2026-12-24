@@ -706,3 +706,30 @@ one that wasn't used.
   matching them by teams and date isn't built, as every game seen was in the picker.
 - Live check, 2026-12-23, both platforms, next 48 hours: PrizePicks 1,018 legs, best Flex 5 at -1.7%; Sleeper 1,296 legs,
   best Flex 5 at -2.2%.
+
+## Sprint 15: Underdog
+
+**Goal:** the first estimated platform, honestly labelled. Underdog guarantees no payout, so EV counts an adjustable share
+of what its app shows.
+
+**Done criteria**
+- [x] The base-table payout model shows what the app showed on every ladder of different games in `EXPANSION.md` §3: 39
+      figures, to the last digit the app prints
+- [x] A Flex that misses pays only its hits' modifiers; the payout factor scales EV, is read from
+      `underdog_payouts.json`, and a bad one is refused by name
+- [x] Best Flex slips are within 0.01 of stake of brute force on 9 games
+- [x] Underdog's board is read from its public feed; prediction markets, live lines and empty ones are dropped, and
+      promo lines are listed unpriced
+- [x] The overview and the detail say "Estimated" in words, on a desktop and a phone, and the CLI does too
+- [x] Ten props match the user's app for line and modifier (eight NHL and three NBA, 2026-12-23)
+- [ ] Review done, fixes in a second commit
+
+**Notes**
+- Live check, 2026-12-23, next 48 hours, Underdog alone: 562 legs (338 NBA, 224 NFL), best Flex 4 at +5.6% and Standard 3 at
+  +5.0%. Both lean on the payout factor: they break even at 0.90, so if Underdog pays 10% under what it shows they lose.
+- NFL lines were never compared with the app itself, unlike NBA and NHL. Against the sportsbooks they fit: 224 lines had an
+  exact match and 23 had only a different line, where Sleeper's NFL feed was visibly wrong.
+- MLB's stat names come from other people's code: the league is out of season, so none has been seen in the feed.
+- No NHL game fell within 48 hours (the league's Christmas break), so NHL was read but not priced live.
+- `platforms.json` in the plan held the payout factor; it sits beside the table it scales instead, so one file holds all
+  there is to edit about Underdog's payouts.

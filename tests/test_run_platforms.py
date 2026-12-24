@@ -9,6 +9,7 @@ from ppopt import cli
 from ppopt.models import BookMarket
 from tests.test_cli import ROOT, markets as pp_markets, pp_payload
 from tests.test_cli import NOW as PP_NOW
+from tests.test_config_override import root_with_overrides
 
 NOW = PP_NOW
 START = int(datetime(2026, 10, 22, 23, 0, tzinfo=timezone.utc).timestamp() * 1000)
@@ -30,6 +31,24 @@ def sleeper_payload():
         "games": {"g1": {"status": "pre_game", "start_time": START, "teams": ["DET", "ATL"]},
                   "g2": {"status": "pre_game", "start_time": START, "teams": ["BOS", "NYK"]}},
         "players": {"nba": {"1": "Dee Troit", "2": "At Lanta", "3": "Bo Ston"}},
+    }
+
+
+def underdog_payload():
+    """The same two games on Underdog, each side with its modifier."""
+    def line(game, player, stat, value, higher, lower):
+        return {"league": "NBA", "game": game, "player": player, "stat": stat, "stat_name": stat.title(), "value": value,
+                "status": "active", "live": False, "promo": False,
+                "options": [{"side": side, "modifier": m, "status": "active"}
+                            for side, m in (("over", higher), ("under", lower))]}
+
+    start = "2026-10-22T23:00:00Z"
+    return {
+        "platform": "underdog",
+        "lines": [line("1", "Dee Troit", "points", "16.5", "1.3", "0.9"), line("1", "At Lanta", "rebounds", "7.5", "1.0", "1.0"),
+                  line("2", "Bo Ston", "points", "20.5", "1.08", "0.89"), line("2", "Bo Ston", "fantasy_points", "40.5", "1.0", "1.0")],
+        "games": {"1": {"teams": "Detroit Pistons @ Atlanta Hawks", "start": start, "status": "scheduled"},
+                  "2": {"teams": "Boston Celtics @ New York Knicks", "start": start, "status": "scheduled"}},
     }
 
 
@@ -242,3 +261,35 @@ def test_a_slip_whose_payout_is_capped_is_said_to_be():
 def test_the_command_line_refuses_a_slip_no_chosen_platform_offers(argv, problem):
     with pytest.raises(cli.UserError, match=problem):
         cli.load_boards(cli.parse_args(argv), ROOT, http=None)
+
+
+def underdog_alone(root=ROOT):
+    args = cli.parse_args(["--platform", "underdog"])
+    return cli.report_for(args, root, {"underdog": cli.Board(underdog_payload())}, None, NOW,
+                          collect=lambda *a: (sleeper_markets(), []))
+
+
+def test_underdogs_part_is_estimated_and_counts_its_payout_factor():
+    found = entry(underdog_alone(), "underdog")
+    assert (found["status"], found["estimated"], found["payout_factor"]) == ("ok", True, 0.95)
+    assert entry(price(boards()), "sleeper")["estimated"] is False
+    [slip] = [s for s in found["slips"] if s["size"] == 2]
+    assert slip["name"] == "Standard"
+    a, b = slip["legs"]
+    assert slip["ev_pct"] == pytest.approx(0.95 * 3.5 * a["prob"] * a["multiplier"] * b["prob"] * b["multiplier"] - 1)
+
+
+def test_an_edited_payout_factor_is_used_and_a_bad_one_is_named(tmp_path):
+    raw = json.loads((ROOT / "underdog_payouts.json").read_text())
+    root = root_with_overrides(tmp_path, underdog_payouts={**raw, "payout_factor": 1.0})
+    better, usual = (entry(underdog_alone(r), "underdog") for r in (root, ROOT))
+    assert better["payout_factor"] == 1.0 and better["slips"][0]["ev_pct"] > usual["slips"][0]["ev_pct"]
+    (root / "config" / "underdog_payouts.json").write_text(json.dumps({**raw, "payout_factor": "most"}))
+    with pytest.raises(cli.UserError, match="underdog_payouts.json: payout_factor needs a number above 0"):
+        underdog_alone(root)
+
+
+def test_the_command_line_says_underdog_is_estimated():
+    text = cli.format_report(underdog_alone(), 25, False)
+    assert "=== UNDERDOG | estimated" in text
+    assert "Estimated: Underdog pays winners from a shared pool; EV counts 95% of the payout it shows" in text

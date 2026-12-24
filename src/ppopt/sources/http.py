@@ -54,6 +54,40 @@ def in_window(start: datetime, now: datetime, hours: float) -> bool:
     return 0 <= (start - now).total_seconds() <= hours * 3600
 
 
+def number(value) -> float | None:
+    """A feed's number, sent as one or as text, or None if it isn't one."""
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+@contextmanager
+def feed_shape():
+    """Reading a platform's answer: when it isn't laid out as expected, that's a failed fetch."""
+    try:
+        yield
+    except (KeyError, TypeError, AttributeError, ValueError) as e:
+        raise FetchError(f"its feed changed shape ({type(e).__name__}: {e})") from e
+
+
+def ask(http: "Http", url: str, kind: type, kept: float | None = None, usable=lambda data: True):
+    """The JSON a platform's feed has at `url`, which must be a `kind`. A refusal is final (ADR 0005): never retried.
+    With `kept`, an answer that is `usable` is kept for that many seconds."""
+    try:
+        raw = http.get_kept(url, kept, usable) if kept else http.get_bytes(url, refusal_is_final=True)
+        data = json.loads(raw)
+    except (FetchError, RunCancelled):
+        raise
+    except ValueError:
+        raise FetchError(f"non-JSON response from {url}") from None
+    except Exception as e:  # noqa: BLE001 - a dropped connection or timeout is just a failed fetch
+        raise FetchError(f"{e} ({url})") from e
+    if not isinstance(data, kind):
+        raise FetchError(f"unexpected answer from {url}")
+    return data
+
+
 class Pacer:
     """How fast one sportsbook may be asked: at most `in_flight` requests at once, and a gap of `gap()` seconds
     between them, counted from the last request's start or, with `after_end`, from its end. Used as a context

@@ -1,5 +1,5 @@
 {
-  "_note": "Per sport: one mapping per platform, from its own stat names to canonical stats ('prizepicks': stat_type, verify against samples/projections.json; 'sleeper': wager_type); 'models' sets the promo-line distribution per canonical stat. cv = assumed coefficient of variation for the normal model.",
+  "_note": "Per sport: one mapping per platform, from its own stat names to canonical stats ('prizepicks': stat_type, verify against samples/projections.json; 'sleeper': wager_type, 'underdog': appearance_stat.stat); 'models' sets the promo-line distribution per canonical stat. cv = assumed coefficient of variation for the normal model.",
   "NBA": {
     "prizepicks": {
       "Points": "points",
@@ -27,6 +27,19 @@
       "blocks": "blocks",
       "steals": "steals",
       "blocks_and_steals": "blocks_steals"
+    },
+    "underdog": {
+      "points": "points",
+      "rebounds": "rebounds",
+      "assists": "assists",
+      "pts_rebs_asts": "pts_rebs_asts",
+      "pts_rebs": "pts_rebs",
+      "pts_asts": "pts_asts",
+      "rebs_asts": "rebs_asts",
+      "three_points_made": "threes",
+      "blocks": "blocks",
+      "steals": "steals",
+      "blks_stls": "blocks_steals"
     },
     "models": {
       "points": {
@@ -88,6 +101,22 @@
       "Longest Reception": "longest_reception",
       "Longest Rush": "longest_rush",
       "Longest Completion": "longest_completion"
+    },
+    "underdog": {
+      "passing_yds": "pass_yards",
+      "passing_att": "pass_attempts",
+      "passing_comps": "pass_completions",
+      "passing_tds": "pass_tds",
+      "passing_ints": "pass_ints",
+      "passing_long": "longest_completion",
+      "passing_and_rushing_yds": "pass_rush_yards",
+      "rushing_yds": "rush_yards",
+      "rushing_att": "rush_attempts",
+      "rushing_long": "longest_rush",
+      "receiving_yds": "rec_yards",
+      "receiving_rec": "receptions",
+      "receiving_long": "longest_reception",
+      "rush_rec_yds": "rush_rec_yards"
     },
     "models": {
       "pass_yards": {
@@ -162,6 +191,20 @@
       "Stolen Bases": "stolen_bases",
       "Walks": "batter_walks"
     },
+    "underdog": {
+      "strikeouts": "pitcher_strikeouts",
+      "hits_allowed": "hits_allowed",
+      "walks_allowed": "walks_allowed",
+      "pitch_outs": "pitching_outs",
+      "hits": "hits",
+      "total_bases": "total_bases",
+      "runs": "runs",
+      "rbis": "rbis",
+      "hits_runs_rbis": "hits_runs_rbis",
+      "batter_strikeouts": "batter_strikeouts",
+      "stolen_bases": "stolen_bases",
+      "walks": "batter_walks"
+    },
     "models": {
       "pitcher_strikeouts": {
         "model": "poisson"
@@ -226,6 +269,13 @@
       "goals": "goals",
       "assists": "assists",
       "saves": "saves",
+      "blocked_shots": "blocked_shots"
+    },
+    "underdog": {
+      "shots": "shots_on_goal",
+      "points": "points",
+      "goals": "goals",
+      "assists": "assists",
       "blocked_shots": "blocked_shots"
     },
     "models": {

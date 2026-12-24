@@ -10,8 +10,7 @@ from datetime import datetime, timezone
 
 from ..matching import Config
 from ..models import PlatformLine, PromoLeg
-from ..progress import RunCancelled
-from .http import FetchError, Http, in_window
+from .http import FetchError, Http, ask, feed_shape, in_window, number
 
 API = "https://api.sleeper.app"
 LINES = f"{API}/lines/available?dynamic=true&include_preseason=true&enable_one_sided_lines=true"
@@ -52,45 +51,27 @@ def _names(data) -> bool:
     return isinstance(data, dict) and bool(data) and all(isinstance(p, dict) for p in data.values())
 
 
-def _get(http: Http, url: str, kind: type, kept: float | None = None):
-    """The JSON at `url`, which must be a `kind`. A refusal is final (ADR 0005): never retried."""
-    try:
-        raw = (http.get_kept(url, kept, _names) if kept else http.get_bytes(url, refusal_is_final=True))
-        data = json.loads(raw)
-    except (FetchError, RunCancelled):
-        raise
-    except ValueError:
-        raise FetchError(f"non-JSON response from {url}") from None
-    except Exception as e:  # noqa: BLE001 - a dropped connection or timeout is just a failed fetch
-        raise FetchError(f"{e} ({url})") from e
-    if not isinstance(data, kind):
-        raise FetchError(f"unexpected answer from {url}")
-    return data
-
-
 def _name(player: dict) -> str:
     return player.get("full_name") or f"{player.get('first_name', '')} {player.get('last_name', '')}".strip()
 
 
 def fetch(http: Http) -> dict:
     """The board, fresh: {"lines": markets, "games": {id: game}, "players": {league: {id: name}}}. Raises FetchError."""
-    try:
+    with feed_shape():
         return _fetch(http)
-    except (KeyError, TypeError, AttributeError, ValueError) as e:
-        raise FetchError(f"its feed changed shape ({type(e).__name__}: {e})") from e
 
 
 def _fetch(http: Http) -> dict:
     lines = [{**{k: m.get(k) for k in MARKET}, "options": [{k: o.get(k) for k in OPTION} for o in m["options"]]}
-             for m in _get(http, LINES, list) if m.get("sport") in LEAGUES]
+             for m in ask(http, LINES, list) if m.get("sport") in LEAGUES]
     wanted = {m["game_id"] for m in lines}
     games = {g["game_id"]: {k: g.get(k) for k in ("status", "start_time")} | {
                  "teams": [_abbreviation((g.get("metadata") or {}).get(side)) for side in ("home_team", "away_team")]}
-             for g in _get(http, GAMES, list) if g.get("game_id") in wanted}
+             for g in ask(http, GAMES, list) if g.get("game_id") in wanted}
     players = {}
     for league in sorted({m["sport"] for m in lines}):
         ids = {m["subject_id"] for m in lines if m["sport"] == league}
-        names = _get(http, PLAYERS.format(league=league), dict, kept=NAMES_KEPT)
+        names = ask(http, PLAYERS.format(league=league), dict, kept=NAMES_KEPT, usable=_names)
         players[league] = {i: _name(names[i]) for i in sorted(ids & names.keys())}
     return {"lines": lines, "games": games, "players": players}
 
@@ -105,13 +86,6 @@ def _abbreviation(team) -> str:
     return (team.get("team") if isinstance(team, dict) else team) or ""
 
 
-def _number(value) -> float | None:
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return None
-
-
 def parse(
     payload: dict, cfg: Config, sports: list[str], now: datetime, hours: float
 ) -> tuple[list[PlatformLine], list[PromoLeg]]:
@@ -124,7 +98,7 @@ def parse(
         options = [o for o in market["options"]
                    if o.get("status") == "active" and o.get("game_status") == "pre_game" and o.get("line_type") == "normal"
                    and o.get("outcome") in ("over", "under")
-                   and _number(o.get("payout_multiplier")) and _number(o.get("outcome_value")) is not None]
+                   and number(o.get("payout_multiplier")) and number(o.get("outcome_value")) is not None]
         if not options:
             continue
         game = payload["games"].get(market["game_id"])

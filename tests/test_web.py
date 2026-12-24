@@ -218,7 +218,8 @@ def test_options_come_from_the_engine(tmp_path):
     assert opts["devig"] == ["worst", "multiplicative", "additive", "power", "shin"]
     assert opts["ref_slips"] == [f"{t}{n}" for t in ("power", "flex") for n in range(2, 9)]
     assert opts["defaults"] == {"sports": ["NFL", "NBA", "NHL", "MLB"], "hours": 24, "stake": 10.0,
-                                "devig": "worst", "ref_slip": None, "platforms": ["prizepicks", "sleeper"]}
+                                "devig": "worst", "ref_slip": None,
+                                "platforms": ["prizepicks", "sleeper", "underdog"]}
 
 
 def test_run_applies_settings(tmp_path):
@@ -625,7 +626,7 @@ def test_options_name_the_app_feed_for_saving_a_board_by_hand(tmp_path):
     from ppopt.sources import prizepicks
 
     assert {p["id"]: p["app_url"] for p in engine_app(tmp_path).get("/api/options").json()["platforms"]} == {
-        "prizepicks": prizepicks.APP_URL, "sleeper": None}
+        "prizepicks": prizepicks.APP_URL, "sleeper": None, "underdog": None}
 
 
 # --- Sprint 8 review fixes (server) ----------------------------------------------

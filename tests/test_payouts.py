@@ -1,8 +1,10 @@
+import json
 from pathlib import Path
 
 import pytest
 
 from ppopt.payouts import (
+    load_base_table,
     load_payouts,
     boost_tiers,
     hit_distribution,
@@ -166,3 +168,71 @@ def test_what_a_usual_sleeper_pick_needs_to_break_even(slip_type, size, needed):
 def test_a_per_pick_flex_breaks_even_where_equal_picks_are_worth_the_stake():
     worth = sleeper().break_even("flex", 5)
     assert sleeper().ev([(worth / 1.78, 1.78)] * 5, "flex", 10)[0] == pytest.approx(0, abs=1e-6)
+
+
+# --- Underdog: a base table, times the modifiers of the picks that hit ---------------------------
+
+UNDERDOG = Path(__file__).resolve().parents[1] / "underdog_payouts.json"
+
+
+def underdog():
+    return load_base_table(UNDERDOG)
+
+
+NHL_LADDER = [1.0, 0.88, 1.08, 1.07, 1.09, 1.13, 1.06, 0.86]
+NBA_LADDER = [1.0, 0.91, 1.04, 1.0, 1.0, 1.05]
+
+
+@pytest.mark.parametrize("modifiers, standard, flex", [  # read off the app on 2026-12-23, flex by number of misses
+    ([0.91, 1.0, 1.0], 5.91, (2.95, 1.09)),
+    (NHL_LADDER[:2], 3.08, ()),
+    (NHL_LADDER[:3], 6.17, (3.08, 1.17)),
+    (NHL_LADDER[:4], 12.2, (7.32, 1.61)),
+    (NHL_LADDER[:5], 22.16, (11.08, 3.14)),
+    (NHL_LADDER[:6], 43.83, (31.31, 3.70, 0.35)),
+    (NHL_LADDER[:7], 86.3, (53.1, 4.14, 0.75)),
+    (NHL_LADDER, 137.01, (91.34, 3.98, 1.50)),
+    (NBA_LADDER[:2], 3.18, ()),
+    (NBA_LADDER[:3], 6.15, (3.07, 1.13)),
+    (NBA_LADDER[:4], 11.35, (6.81, 1.45)),
+    (NBA_LADDER[:5], 18.92, (9.46, 2.60)),
+    (NBA_LADDER, 34.78, (24.84, 2.83, 0.27)),
+])
+def test_a_slip_shows_what_underdog_showed(modifiers, standard, flex):
+    model, size = underdog(), len(modifiers)
+    # The app cuts digits off, and its "up to" figures have the lowest modifiers miss.
+    def cut(paid):
+        return int(paid * 100 + 1e-6) / 100
+
+    assert cut(model.shown("power", size, modifiers)) == standard
+    best_first = sorted(modifiers, reverse=True)
+    assert tuple(cut(model.shown("flex", size, best_first[:size - miss])) for miss in range(len(flex))) == flex
+
+
+def test_a_flex_that_misses_pays_only_the_modifiers_of_its_hits():
+    [ev, share] = underdog().ev([(1.0, 1.1), (1.0, 1.0), (0.0, 5.0)], "flex", 10)
+    assert share == pytest.approx(0.95 * 1.09 * 1.1 - 1) and ev == pytest.approx(10 * share)
+
+
+def test_the_payout_factor_scales_what_comes_back_and_is_read_from_the_file(tmp_path):
+    raw = json.loads(UNDERDOG.read_text())
+    (tmp_path / "mine.json").write_text(json.dumps({**raw, "payout_factor": 0.5}))
+    mine, picks = load_base_table(tmp_path / "mine.json"), [(0.6, 1.0), (0.55, 1.06), (0.5, 1.2)]
+    for slip_type in ("power", "flex"):
+        usual, halved = underdog().ev(picks, slip_type, 10)[1] + 1, mine.ev(picks, slip_type, 10)[1] + 1
+        assert halved / usual == pytest.approx(0.5 / 0.95)
+
+
+@pytest.mark.parametrize("factor", [None, 0, -1, "0.95", True])
+def test_a_payout_factor_that_cannot_be_used_is_refused(tmp_path, factor):
+    (tmp_path / "mine.json").write_text(json.dumps({**json.loads(UNDERDOG.read_text()), "payout_factor": factor}))
+    with pytest.raises(ValueError, match="payout_factor needs a number above 0"):
+        load_base_table(tmp_path / "mine.json")
+
+
+def test_what_an_underdog_pick_needs_to_break_even():
+    model = underdog()
+    assert model.break_even("power", 3) == pytest.approx(0.545, abs=0.0005)
+    for slip_type, size in (("power", 5), ("flex", 3), ("flex", 6), ("flex", 8)):
+        worth = model.break_even(slip_type, size)
+        assert model.ev([(worth, 1.0)] * size, slip_type, 10)[0] == pytest.approx(0, abs=1e-6)

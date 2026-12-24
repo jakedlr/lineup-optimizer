@@ -80,6 +80,14 @@ describe('Overview rows', () => {
     expect(within(detail('PrizePicks')).queryByRole('region', { name: 'Top Legs' })).not.toBeInTheDocument()
   })
 
+  it('says in the detail what an estimate counts on', async () => {
+    await ran(platforms([{ estimated: true, payout_factor: 0.95 }, {}]))
+    await goTo('#prizepicks')
+    expect(detail('PrizePicks')).toHaveTextContent('Estimated: PrizePicks pays winners from a shared pool, so EV counts 95% of the payout it shows.')
+    await goTo('#sleeper')
+    expect(detail('Sleeper')).not.toHaveTextContent('Estimated')
+  })
+
   it('marks an estimated platform, and a promo its EV counts on', async () => {
     await ran(platforms([{ promo: 'bonus' }, { estimated: true }]))
     expect(within(rows()[0]).getByText('Estimated')).toBeInTheDocument()

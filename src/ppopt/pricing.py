@@ -67,7 +67,7 @@ def price_lines(
             unmatched.append((line, "not standard"))
             continue
         if line.line % 1 != 0.5:
-            unmatched.append((line, "whole-number line"))
+            unmatched.append((line, "not a half-point line" if line.line % 1 else "whole-number line"))
             continue
         if line.stat is None:
             unmatched.append((line, "unmapped stat"))

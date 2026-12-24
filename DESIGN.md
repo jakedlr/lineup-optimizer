@@ -11,6 +11,7 @@ once for all the platforms in a run, and a platform that fails does so alone.
 |---|---|---|
 | PrizePicks | The partner feed, `partner-api.prizepicks.com/projections`, over plain HTTP: the same JSON:API board as the website's `api.prizepicks.com` feed, which DataDome protects, without that protection ([ADR 0002](docs/adr/0002-board-from-partner-feed.md)). Fetched for every run, or reused within a minute of the last fetch (Fresh odds forces a fetch); paced one at a time and retried once after a 429; never from the odds cache. | `--pp-file samples/projections.json` saved from a logged-in browser (warns if > 30 min old); the app falls back to its saved board |
 | Sleeper | Its public lines feed (`api.sleeper.app`), without an account: the markets with a multiplier per side, the game picker for start times and teams, and each league's player names (kept 24 h). NBA and NHL only: the NFL feed doesn't match the app. A 403 is final, never retried ([ADR 0005](docs/adr/0005-no-platform-accounts.md)). | The app's last saved board; `--board sleeper=PATH` |
+| Underdog | Its public lines feed (`api.underdogfantasy.com/v1/over_under_lines`), without an account, one request per league; the answers are joined and cut down to what is used before saving. Prediction markets are dropped; discounted and boosted lines are listed unpriced. A 403 is final. | The app's last saved board; `--board underdog=PATH` |
 | FanDuel, DraftKings | Internal JSON feeds via Scrapling's impersonating `Fetcher` (no browser needed), one adapter per book. DK: one request per stat subcategory per league. FD: one request per event per props tab, only for games on a platform's board. | A failing book is a warning; the other still prices |
 
 - Responses cached in `.cache/` for 1 minute; `--no-cache` forces fresh fetches.
@@ -35,13 +36,16 @@ once for all the platforms in a run, and a platform that fails does so alone.
 
 ## Payouts and EV
 
-Two payout models (`payouts.py`), chosen per platform in `platforms.json`; verify the figures against the apps, they change.
+Three payout models (`payouts.py`), chosen per platform in `platforms.json`; verify the figures against the apps, they change.
 
 - **Fixed table** (PrizePicks, `payouts.json`, `--payouts PATH` overrides): pays by size and hits. Slip outcome
   distribution = Poisson-binomial over leg probabilities; Flex pays per hit count.
 - **Per pick** (Sleeper, `sleeper_payouts.json`): the entry is spread over combinations of the picks. Each combination
   made only of hits pays the product of its multipliers, times a weight for the size. Legs are independent, so EV is
   a sum of products of `p × m`; outcomes are enumerated only when a slip could pass the payout cap (1000x Max, 600x Flex).
+- **Base table** (Underdog, `underdog_payouts.json`): pays by size and hits, times the multipliers of the picks that hit.
+  Nothing is guaranteed (winners share a pool), so EV counts `payout_factor` (0.95, a guess) of it and the platform is
+  marked *estimated*.
 - `--stake` (default $10). EV reported in $ and % of stake.
 - Cash entry: `EV = stake × (Σ P(k)·m_k − 1)`.
 
@@ -85,7 +89,11 @@ Combining more than one of these flags is an error.
 
 ### Slip construction
 
-Slip EV is symmetric and non-decreasing in every leg's `p × m`, so the optimal N-leg slip is the
+On a base table's Flex, a miss still pays by the hits' multipliers, so ranking by `p × m` isn't enough: the 18 legs
+worth most (and enough games to fill the largest size) are a shortlist, and every slip they make is tried. Tests hold it
+to within 0.01 of stake of brute force on 9 games.
+
+Everywhere else, slip EV is symmetric and non-decreasing in every leg's `p × m`, so the optimal N-leg slip is the
 top N of the per-game best legs by it. (When Sleeper's payout cap bites, the EV shown is right but another slip could
 be slightly better.) With promo legs: evaluate the no-promo slip and, for each promo
 leg, the slip that includes it plus the top N−1 per-game best non-promo legs from other games.
@@ -97,6 +105,7 @@ getOdds                 executable wrapper
 platforms.json          the platforms: payout model and table per platform
 payouts.json            PrizePicks' payout multipliers
 sleeper_payouts.json    Sleeper's weights by size, and its payout caps
+underdog_payouts.json   Underdog's payouts by size and hits, and the payout factor
 aliases.json            player-name aliases
 teams.json              team abbreviations / names / nicknames per sport
 stats.json              each platform's stat names → canonical stat; promo model + cv per stat
@@ -108,7 +117,7 @@ src/ppopt/
   promo_model.py        distribution fitting for discounted promo lines
   matching.py           name normalization, team/stat lookup, --promoLeg parsing
   pricing.py            platform ↔ book join, per-book devig, promo pricing
-  sources/              platforms.py (platform id → adapter), prizepicks.py, sleeper.py, fanduel.py, draftkings.py, http.py
+  sources/              platforms.py (platform id → adapter), prizepicks.py, sleeper.py, underdog.py, fanduel.py, draftkings.py, http.py
   boards.py             the app's saved boards, one per platform
   cli.py                the CLI, and the run shared with the app (`report_for`)
   web.py, runs.py       the HTTP API; the run in progress

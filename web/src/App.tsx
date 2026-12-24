@@ -520,6 +520,12 @@ function App() {
               <h2 id="detail-h" tabIndex={-1}>
                 {open.name}
               </h2>
+              {open.entry?.estimated && open.entry.payout_factor != null && (
+                <p className="muted small">
+                  Estimated: {open.name} pays winners from a shared pool, so EV counts {+(open.entry.payout_factor * 100).toFixed(1)}% of
+                  the payout it shows.
+                </p>
+              )}
               {Object.entries(open.entry?.left_out ?? {}).map(([league, why]) => (
                 <p key={league} className="muted small">
                   {league} left out: {why}.

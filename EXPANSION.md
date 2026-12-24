@@ -506,6 +506,7 @@ the overview and Back returns.
 Sleeper slip that wasn't used to fit the rule matches the app within 1%.
 
 ### Sprint 15: Underdog
+**Done**, 2026-12-23: see `docs/sprints.md`.
 **Goal:** the first estimated platform, honestly labelled.
 **First tests:** the user's NHL ladder (§3), all 22 figures; modifiers 0.91, 1.0 and 1.0 pay 5.91 / 2.95 / 1.09;
 prediction-market lines are dropped; a one-miss Flex pays only the hits' modifiers; the payout factor scales EV and is

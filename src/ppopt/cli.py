@@ -16,7 +16,7 @@ from .matching import Config, config_file, game_id, matchup_label, parse_promo_l
 from .progress import BOOK_NAMES, raise_first_error
 from .pricing import PRICING_METHODS, WORST, PromoError, price_lines, price_promo
 from .slips import best_slips
-from .sources import draftkings, fanduel, prizepicks, sleeper  # noqa: F401 - sleeper: reached through its platform
+from .sources import draftkings, fanduel, prizepicks, sleeper, underdog  # noqa: F401 - reached through their platforms
 from .sources.http import FetchError, Http
 from .sources.platforms import ADAPTERS, Platform, load_platforms
 
@@ -166,8 +166,9 @@ def _leg_dict(leg, cfg: Config) -> dict:
 
 def _entry(platform: Platform, status: str, reason: str = "", **found) -> dict:
     """One platform's part of the report. `status` is "ok", "failed" or "nothing_priced", the last two with a
-    `reason`; every field is there whatever the status."""
-    return {"id": platform.id, "name": platform.name, "status": status, "reason": reason, "estimated": False,
+    `reason`; every field is there whatever the status. `estimated`: the platform guarantees no payout, so EV counts
+    `payout_factor` of what it shows."""
+    return {"id": platform.id, "name": platform.name, "status": status, "reason": reason, "estimated": False, "payout_factor": None,
             "board": None, "promo": None, "left_out": {}, "ref_slip": None, "legs": [], "slips": [], "unmatched": {},
             "unmatched_lines": [], "warnings": [], **found}
 
@@ -242,6 +243,7 @@ def run(args: argparse.Namespace, root: Path, payload: dict, markets: list, now:
     return _entry(
         platform, "ok" if legs else "nothing_priced",
         "" if legs else f"none of its {len(lines)} lines matched a sportsbook line",
+        estimated=model.payout_factor is not None, payout_factor=model.payout_factor,
         promo="bonus" if args.bonus else f"boost {args.boost}x" if args.boost else None,
         ref_slip={"type": ref_type, "name": platform.slip_name(ref_type), "size": ref_size, "break_even": ref_be},
         legs=leg_rows,
@@ -478,7 +480,11 @@ def _pick(row: dict) -> str:
 
 
 def _format_platform(entry: dict, top: int, verbose: bool) -> list[str]:
-    out = ["", f"=== {entry['name'].upper()}" + (f" | {entry['promo']}" if entry["promo"] else "")]
+    out = ["", f"=== {entry['name'].upper()}" + (f" | {entry['promo']}" if entry["promo"] else "")
+           + (" | estimated" if entry["estimated"] else "")]
+    if entry["estimated"]:
+        out.append(f"Estimated: {entry['name']} pays winners from a shared pool; EV counts "
+                   f"{entry['payout_factor'] * 100:g}% of the payout it shows")
     out += [f"{league} left out: {why}" for league, why in entry["left_out"].items()]
     if entry["status"] != "ok":
         out.append(("nothing priced: " if entry["status"] == "nothing_priced" else "failed: ") + entry["reason"])

@@ -17,11 +17,11 @@ from pathlib import Path
 from types import ModuleType
 
 from ..matching import config_file
-from ..payouts import FixedTable, PerPick, load_fixed_table, load_per_pick
-from . import prizepicks, sleeper
+from ..payouts import BaseTable, FixedTable, PerPick, load_base_table, load_fixed_table, load_per_pick
+from . import prizepicks, sleeper, underdog
 
-ADAPTERS = {"prizepicks": prizepicks, "sleeper": sleeper}
-PAYOUT_MODELS = {"fixed_table": load_fixed_table, "per_pick": load_per_pick}
+ADAPTERS = {"prizepicks": prizepicks, "sleeper": sleeper, "underdog": underdog}
+PAYOUT_MODELS = {"fixed_table": load_fixed_table, "per_pick": load_per_pick, "base_table": load_base_table}
 _REQUIRED = ("name", "payout_model", "payouts")
 
 
@@ -35,7 +35,7 @@ class Platform:
     slip_names: dict[str, str] = field(default_factory=dict)  # {"power" | "flex": the platform's own name for it}
     promos: bool = False  # whether a run can price promos on it
 
-    def payout_model_at(self, root: str | Path, file: str | Path | None = None) -> FixedTable | PerPick:
+    def payout_model_at(self, root: str | Path, file: str | Path | None = None) -> FixedTable | PerPick | BaseTable:
         """Its payout model, from its payouts file (or `file` instead)."""
         return PAYOUT_MODELS[self.payout_model](file or config_file(root, self.payouts))
 
@@ -69,6 +69,11 @@ def load_platforms(root: str | Path) -> dict[str, Platform]:
             raise ValueError(f"platforms.json: {pid}'s payouts must name a file")
         if not config_file(root, entry["payouts"]).is_file():
             raise ValueError(f"platforms.json: {pid}'s payouts file {entry['payouts']} doesn't exist")
+        if entry["payout_model"] == "base_table":  # its payout factor is there to be edited
+            try:
+                load_base_table(config_file(root, entry["payouts"]))
+            except ValueError as e:
+                raise ValueError(f"{entry['payouts']}: {e}") from e
         if pid not in ADAPTERS:
             raise ValueError(f"platforms.json: {pid} has no board reader")
         platforms[pid] = Platform(pid, *(entry[f] for f in _REQUIRED), adapter=ADAPTERS[pid],

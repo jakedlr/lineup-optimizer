@@ -47,7 +47,10 @@ export interface PlatformReport {
   status: 'ok' | 'failed' | 'nothing_priced'
   /** Why it failed, or priced nothing; "" when ok. */
   reason: string
+  /** The platform guarantees no payout, so EV counts on `payout_factor` of what it shows. */
   estimated: boolean
+  /** 0.95 for 95%; null where the payout shown is what a win pays, missing in a report from before it was recorded. */
+  payout_factor?: number | null
   /** The board it was priced from (null when it failed, or in a report from before boards were recorded). */
   board: BoardInfo | null
   /** The promo it was priced with, in words: "bonus", "boost 1.4x". */

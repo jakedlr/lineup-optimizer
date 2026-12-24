@@ -209,3 +209,8 @@ def test_a_side_the_platform_does_not_offer_is_never_played(cfg):
 def test_a_line_its_platform_already_ruled_out_is_unpriced_for_that_reason(cfg):
     legs, unmatched = price_lines([pp(unpriced="no start time")], [mkt()], cfg)
     assert legs == [] and [reason for _, reason in unmatched] == ["no start time"]
+
+
+def test_a_line_between_half_points_is_not_called_a_whole_number(cfg):
+    _, unmatched = price_lines([pp("Drake Maye", line=249.0), pp("Drake Maye", line=40.55)], [], cfg)
+    assert [reason for _, reason in unmatched] == ["whole-number line", "not a half-point line"]

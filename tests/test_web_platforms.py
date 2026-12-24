@@ -9,14 +9,14 @@ from fastapi.testclient import TestClient
 from ppopt.web import create_app
 from tests.test_auto_runs import MARK, auto_run
 from tests.test_cli import NOW, ROOT, markets, pp, pp_payload
-from tests.test_run_platforms import entry, sleeper_markets, sleeper_payload
+from tests.test_run_platforms import entry, sleeper_markets, sleeper_payload, underdog_payload
 from tests.test_web import NDJSON, feed, feed_down, saved_board, stream, upload
 
 BOTH = {"platforms": ["prizepicks", "sleeper"]}
 
 
 def app(tmp_path, collect=None, **feeds):
-    feeds = {"prizepicks": feed(), "sleeper": feed(sleeper_payload()), **feeds}
+    feeds = {"prizepicks": feed(), "sleeper": feed(sleeper_payload()), "underdog": feed(underdog_payload()), **feeds}
     collect = collect or (lambda *a: ([*markets(), *sleeper_markets()], []))
     return TestClient(create_app(static_dir=tmp_path, data_dir=tmp_path / "data", root=ROOT, collect=collect,
                                  now=lambda: NOW, fetch_boards=feeds, clock=lambda: MARK - 100))
@@ -57,16 +57,16 @@ def test_a_run_announces_each_platforms_board(tmp_path):
     client = app(tmp_path)
     _, events = stream(client, BOTH)
     boards = {e["platform"]: e["board"] for e in events if e["type"] == "board"}
-    assert boards == client.get("/api/boards").json() and set(boards) == {"prizepicks", "sleeper"}
+    assert {**boards, "underdog": None} == client.get("/api/boards").json() and set(boards) == {"prizepicks", "sleeper"}
     assert events[1]["step"] == "Fetching the PrizePicks and Sleeper boards"
 
 
 def test_boards_are_saved_apart(tmp_path):
     client = app(tmp_path)
-    assert client.get("/api/boards").json() == {"prizepicks": None, "sleeper": None}
+    assert client.get("/api/boards").json() == {"prizepicks": None, "sleeper": None, "underdog": None}
     info = client.post("/api/boards/sleeper/fetch").json()
     assert (info["source"], info["projections"]) == ("fetched", 4)
-    assert client.get("/api/boards").json() == {"prizepicks": None, "sleeper": info}
+    assert client.get("/api/boards").json() == {"prizepicks": None, "sleeper": info, "underdog": None}
     assert json.loads((tmp_path / "data" / "boards" / "sleeper.json").read_text()) == sleeper_payload()
 
 
@@ -81,7 +81,8 @@ def test_sleepers_board_cannot_be_uploaded_and_unknown_platforms_are_404(tmp_pat
 def test_the_page_is_told_which_platforms_there_are(tmp_path):
     platforms = app(tmp_path).get("/api/options").json()["platforms"]
     assert [(p["id"], p["name"], p["slip_names"]["power"], p["promos"]) for p in platforms] == [
-        ("prizepicks", "PrizePicks", "Power", True), ("sleeper", "Sleeper", "Max", False)]
+        ("prizepicks", "PrizePicks", "Power", True), ("sleeper", "Sleeper", "Max", False),
+        ("underdog", "Underdog", "Standard", False)]
 
 
 @pytest.mark.parametrize("body, problem", [
@@ -111,7 +112,7 @@ def test_one_failed_platform_leaves_auto_runs_on(tmp_path):
 
 
 def test_every_platform_failing_switches_auto_runs_off_naming_each(tmp_path):
-    client = app(tmp_path, sleeper=feed_down("HTTP 503"), prizepicks=feed_down("HTTP 429"))
+    client = app(tmp_path, sleeper=feed_down("HTTP 503"), underdog=feed_down("HTTP 502"), prizepicks=feed_down("HTTP 429"))
     auto_run(client)
     auto = client.get("/api/status").json()["auto"]
     assert auto["enabled"] is False
@@ -158,7 +159,7 @@ def test_settings_saved_before_there_were_platforms_cover_all_of_them(tmp_path):
     (tmp_path / "data" / "settings.json").write_text(json.dumps(
         {"sports": ["NBA"], "stake": 25.0, "hours": 12, "devig": "shin", "ref_slip": "flex6"}))
     settings = app(tmp_path).get("/api/settings").json()
-    assert settings["platforms"] == ["prizepicks", "sleeper"] and settings["stake"] == 25.0
+    assert settings["platforms"] == ["prizepicks", "sleeper", "underdog"] and settings["stake"] == 25.0
 
 
 def test_each_platform_lists_the_reference_slips_it_offers(tmp_path):
@@ -184,3 +185,12 @@ def test_a_reader_that_breaks_fails_its_own_platform_only(tmp_path):
     report = client.post("/api/run", json=BOTH).json()
     assert entry(report, "prizepicks")["status"] == "ok"
     assert entry(report, "sleeper")["status"] == "failed" and "KeyError" in entry(report, "sleeper")["reason"]
+
+
+def test_a_run_over_all_three_names_them_and_marks_underdog_estimated(tmp_path):
+    client = app(tmp_path)
+    _, events = stream(client, {"platforms": ["prizepicks", "sleeper", "underdog"]})
+    assert events[1]["step"] == "Fetching the PrizePicks, Sleeper and Underdog boards"
+    report = client.get("/api/report/latest").json()["report"]
+    assert [(p["id"], p["status"], p["estimated"]) for p in report["platforms"]] == [
+        ("prizepicks", "ok", False), ("sleeper", "ok", False), ("underdog", "ok", True)]

@@ -1,11 +1,13 @@
 import itertools
 import math
 import random
+import time
+from pathlib import Path
 
 import pytest
 
 from ppopt.models import Leg
-from ppopt.payouts import FixedTable, PerPick
+from ppopt.payouts import FixedTable, PerPick, load_base_table
 from ppopt.slips import best_slips
 from ppopt.slips import best_slip as best_slip_under
 
@@ -168,3 +170,41 @@ def test_a_per_pick_slip_matches_brute_force_on_nine_games(seed, slip_type, size
     best = max(_slow_ev(combo, SLEEPER.table[slip_type][size]) for combo in itertools.combinations(legs, size)
                if len({l.game_id for l in combo}) == size)
     assert best_slip_under(legs, SLEEPER, slip_type, size, stake=10).ev == pytest.approx(best)
+
+
+UNDERDOG = load_base_table(Path(__file__).resolve().parents[1] / "underdog_payouts.json")
+
+
+def _underdog_board(rng, games, per_game):
+    return [paying(f"g{g}", p := rng.uniform(0.3, 0.68), min(4.0, max(0.6, rng.gauss(0.54, 0.02) / p)), f"p{g}-{i}")
+            for g in range(games) for i in range(per_game)]
+
+
+def _brute_best(legs, model, slip_type, size):
+    by_game = {}
+    for l in legs:
+        by_game.setdefault(l.game_id, []).append(l)
+    return max(model.ev([(l.prob, l.multiplier) for l in chosen], slip_type, 1)[1]
+               for games in itertools.combinations(by_game.values(), size) for chosen in itertools.product(*games))
+
+
+@pytest.mark.parametrize("seed", range(6))
+@pytest.mark.parametrize("slip_type, size", [("power", 3), ("flex", 3), ("flex", 4), ("flex", 5), ("flex", 6)])
+def test_a_base_table_slip_is_within_a_cent_a_dollar_of_brute_force_on_nine_games(seed, slip_type, size):
+    legs = _underdog_board(random.Random(seed), 9, 3)
+    slip = best_slip_under(legs, UNDERDOG, slip_type, size, 1)
+    assert len({l.game_id for l in slip.legs}) == size
+    lost = _brute_best(legs, UNDERDOG, slip_type, size) - slip.ev_pct
+    assert lost == pytest.approx(0, abs=1e-9 if slip_type == "power" else 0.01)
+
+
+def test_a_flex_reaches_every_game_when_one_game_has_most_of_the_best_legs():
+    legs = [paying("busy", 0.6, 1.1, f"b{i}") for i in range(30)] + [paying(f"g{i}", 0.5, 1.0, f"q{i}") for i in range(7)]
+    assert {s.size for s in best_slips(legs, UNDERDOG, 1, types=["flex"])} == set(range(3, 9))
+
+
+def test_every_size_of_a_big_board_is_built_quickly():
+    legs = _underdog_board(random.Random(1), 14, 60)
+    started = time.perf_counter()
+    slips = best_slips(legs, UNDERDOG, 1)
+    assert len(slips) == 13 and time.perf_counter() - started < 3

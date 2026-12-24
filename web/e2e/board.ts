@@ -50,6 +50,33 @@ export function sleeperBoard(): Buffer {
   )
 }
 
+/** An Underdog board of the same three games, as the app saves one: modifiers on a base payout, not multipliers. */
+export function underdogBoard(): Buffer {
+  const start = new Date(Date.now() + 2 * 3600_000).toISOString()
+  const line = (game: string, player: string, stat: string, stat_name: string, value: string, over: string, under?: string) => ({
+    league: 'NBA', game, player, stat, stat_name, value, status: 'active', live: false, promo: false,
+    options: Object.entries({ over, under }).flatMap(([side, modifier]) => (modifier ? [{ side, modifier, status: 'active' }] : [])),
+  })
+  const game = (teams: string) => ({ teams, start, status: 'scheduled' })
+  return Buffer.from(
+    JSON.stringify({
+      platform: 'underdog',
+      lines: [
+        line('1', 'Joel Embiid', 'pts_rebs_asts', 'Pts + Rebs + Asts', '35.5', '1.06', '0.9'),
+        line('2', 'Cade Cunningham', 'points', 'Points', '24.5', '1.0', '1.0'),
+        line('3', 'Jayson Tatum', 'points', 'Points', '27.5', '0.91', '1.05'),
+        line('2', 'Cade Cunningham', 'double_doubles', 'Double Doubles', '0.5', '1.9'),
+      ],
+      games: {
+        1: game('Cleveland Cavaliers @ Philadelphia 76ers'),
+        2: game('Detroit Pistons @ Atlanta Hawks'),
+        3: game('Boston Celtics @ New York Knicks'),
+      },
+    }),
+  )
+}
+
+export const UNDERDOG_FEED = new URL('underdog.json', FEED_DIR)
 export const SLEEPER_FEED = new URL('sleeper.json', FEED_DIR)
 
 /** The partner feed serves the fresh fixture board. Written aside and renamed, so a fetch never reads half of it. */
