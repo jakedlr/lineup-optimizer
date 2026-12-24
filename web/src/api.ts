@@ -59,6 +59,8 @@ export interface PlatformReport {
   promo_note?: string
   /** Leagues of the run this platform isn't read for, and why. */
   left_out: Record<string, string>
+  /** What this run's fetch of its board had to leave out: leagues, or "promos". Absent from older reports. */
+  missing?: string[]
   /** The slip edges are against: `break_even` is what a pick must be worth, so a leg's own is that over its multiplier (on
    * Underdog, whose Flex pays for a miss too, a little off that; the engine's edges count it). */
   ref_slip: { type: 'power' | 'flex'; name: string; size: number; break_even: number } | null
@@ -403,7 +405,8 @@ export async function getLatest(): Promise<LatestRun | null> {
   return json(res)
 }
 
-/** An alert tier (GLOSSARY: Alert tier): met when `legs` games' best legs reach `edge` (percentage points, shown as %). */
+/** An alert tier (GLOSSARY: Alert tier): met when `legs` games' best legs on one platform reach
+ * `edge` (percentage points, shown as %). */
 export interface AlertTier {
   enabled: boolean
   edge: number

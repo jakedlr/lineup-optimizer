@@ -193,7 +193,7 @@ def _entry(platform: Platform, status: str, reason: str = "", **found) -> dict:
     `reason`; every field is there whatever the status. `estimated`: the platform guarantees no payout, so EV counts
     `payout_factor` of what it shows."""
     return {"id": platform.id, "name": platform.name, "status": status, "reason": reason, "estimated": False, "payout_factor": None,
-            "board": None, "promo": None, "promo_note": "", "left_out": {}, "ref_slip": None, "legs": [], "slips": [], "unmatched": {},
+            "board": None, "promo": None, "promo_note": "", "left_out": {}, "missing": [], "ref_slip": None, "legs": [], "slips": [], "unmatched": {},
             "unmatched_lines": [], "warnings": [], **found}
 
 
@@ -431,10 +431,13 @@ def report_for(args, root: Path, boards: dict[str, Board], http: Http, now: date
                 entries[platform.id] = _entry(platform, "failed", f"it couldn't be priced ({type(e).__name__}: {e})")
         entry = entries[platform.id]
         entry["board"] = board.info
-        missing = (board.payload or {}).get("missing") or {}  # leagues its fetch had to leave out
+        # What its fetch had to leave out of this run: leagues, or "promos".
+        missing = {what: why for what, why in ((board.payload or {}).get("missing") or {}).items()
+                   if what == "promos" or what in args.sports}
+        entry["missing"] = list(missing)
         entry["warnings"] = [*board.warnings,
                              *(f"{platform.name}'s {what if what == 'promos' else f'{what} lines'} couldn't be fetched ({why})"
-                               for what, why in missing.items() if what == "promos" or what in args.sports),
+                               for what, why in missing.items()),
                              *entry["warnings"]]
         entry["left_out"] = {s: why for s, why in platform.adapter.LEFT_OUT.items() if s in args.sports}
     if len(platforms) > 1 and all(e["status"] == "failed" for e in entries.values()):

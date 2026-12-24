@@ -47,7 +47,7 @@ SETTINGS = "settings.json"
 AUTO = "auto.json"
 LATEST = "latest.json"
 ALERTS = "alerts.json"
-ALERTS_STATE = "alerts_state.json"  # each alert tier's qualifying legs at its last delivered alert
+ALERTS_STATE = "alerts_state.json"  # each tier's qualifying legs per platform, at the last delivered alert
 
 
 def ndjson(events):
@@ -97,7 +97,7 @@ def report_by_platform(report: dict) -> dict:
         "id": "prizepicks", "name": "PrizePicks", "status": "ok" if legs else "nothing_priced",
         "reason": "" if legs else "none of its lines matched a sportsbook line", "estimated": False,
         "payout_factor": None, "board": None,
-        "promo": None if mode == "cash" else mode, "left_out": {},
+        "promo": None if mode == "cash" else mode, "left_out": {}, "missing": [],
         **{k: report[k] for k in own},
         "legs": paying(legs),
         "slips": [{**s, "name": names[s["type"]], "legs": paying(s["legs"])} for s in report["slips"]],

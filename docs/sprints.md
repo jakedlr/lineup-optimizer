@@ -778,17 +778,20 @@ of what its app shows.
 - [x] One failed platform leaves auto runs on; all failing switches them off, with one alert at priority 4 naming each
 - [x] A leg several platforms offer is listed once, on the platform where its edge is best, by name; Underdog is always called
       estimated
-- [x] A tier counts qualifying legs one platform at a time, and the title names the platforms that meet it
+- [x] A tier counts qualifying legs one platform at a time, and the title names the platforms with something new
 - [x] What was last alerted is remembered per platform, and a memory from before then never makes a repeat
 - [x] README and GLOSSARY updated
 - [ ] A day of auto runs has passed with no platform rate-limiting the app
-- [ ] Review done, fixes in a second commit
+- [x] Review done, fixes in a second commit
 
 **Notes**
 - `alerts_state.json` now holds `{tier: {platform: legs}}`. The old form didn't say which platform, so it counts as nothing: the
   first alert after the update may be loud about legs already alerted.
-- A platform that fails keeps what it was last alerted for, so a flaky feed coming back with the same legs isn't news.
+- A platform that fails, or is missing a league, keeps what it was last alerted for, so a flaky feed coming back with the same legs isn't news.
 - When one platform's change at high takes the title, another's at medium is named in the last line ("Also medium: 3 legs on
   PrizePicks ≥ +0.5%"), as it's remembered from then on.
+- The review found the missing-league case above: each league that failed for one run made the same legs loud again.
+- Known, from Sprint 16: a tier can count one leg too few when a platform has several promo legs, as only its best promo leg is
+  considered, even in a game a usual leg already covers. Left as it is: it can only make an alert quieter.
 - The legs listed can be on a platform other than the title's, where they're better still. That follows from listing each once,
   on its best (decision 10 in `EXPANSION.md`).

@@ -342,6 +342,7 @@ def test_a_league_missing_from_the_board_is_said_only_when_asked_for():
     args = cli.parse_args(["--platform", "underdog", "--sports", "NBA,NFL"])
     report = cli.report_for(args, ROOT, {"underdog": board}, None, NOW, collect=lambda *a: (sleeper_markets(), []))
     assert entry(report, "underdog")["warnings"] == ["Underdog's NBA lines couldn't be fetched (HTTP 502)"]
+    assert entry(report, "underdog")["missing"] == ["NBA"]
 
 
 # --- promos -------------------------------------------------------------------------------------

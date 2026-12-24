@@ -75,7 +75,7 @@ def qualifying(legs: list[dict], tier: dict) -> list[str]:
     return sorted(identity(leg) for leg in best_per_game(legs) if round(leg["edge"] * 100, 6) >= tier["edge"])
 
 
-def on(platform: dict) -> str:
+def platform_name(platform: dict) -> str:
     """How an alert names a report's platform: an estimated one is always called that."""
     return platform["name"] + (" (estimated)" if platform["estimated"] else "")
 
@@ -83,7 +83,7 @@ def on(platform: dict) -> str:
 def leg_line(n: int, leg: dict, platform: dict) -> str:
     side = "O" if leg["side"] == "over" else "U"
     text = (f"{n}. {leg['player']} {side} {leg['line']:g} {leg['stat_label']} · {leg['sport']} {leg['matchup']} · "
-            f"{pct(leg['edge'])} ({leg['prob'] * 100:.1f}%) · {on(platform)}")
+            f"{pct(leg['edge'])} ({leg['prob'] * 100:.1f}%) · {platform_name(platform)}")
     return text + f" · {leg['promo_type']}" if leg["promo_type"] else text  # feed promos are named, "promo" at least
 
 
@@ -111,8 +111,8 @@ def compose(outcome: dict, tiers: dict, previous: dict, at: datetime) -> tuple[A
 
     Each tier remembers the legs a platform meets it with now, not every leg it has alerted for: a leg that dropped
     out and later comes back counts as new again (its line or price may well have moved meanwhile). A platform not
-    meeting a tier (or a tier switched off) forgets its legs, so meeting it again alerts. A failed run changes
-    nothing, and nor does a platform that failed, for that platform."""
+    meeting a tier (or a tier switched off) forgets its legs, so meeting it again alerts. A failed run forgets
+    nothing, and nor does a platform that failed or is missing part of its board, about that platform."""
     time = at.strftime("%H:%M")
     if "error" in outcome:
         if outcome.get("switched_off"):
@@ -126,15 +126,17 @@ def compose(outcome: dict, tiers: dict, previous: dict, at: datetime) -> tuple[A
         met[name] = {pid: legs for pid, legs in found.items() if legs and len(legs) >= tiers[name]["legs"]}
     changed = {name: {pid: legs for pid, legs in found.items() if set(legs) - set(previous[name].get(pid, ()))}
                for name, found in met.items()}
-    sets = {name: {**{pid: legs for pid, legs in previous[name].items()
-                      if tiers[name]["enabled"] and pid in platforms and platforms[pid]["status"] == "failed"}, **found}
-            for name, found in met.items()}
+    partial = {pid for pid, p in platforms.items() if p["status"] == "failed" or p.get("missing")}
+    sets = {name: dict(found) for name, found in met.items()}
+    for name in sets:
+        for pid in partial & previous[name].keys() if tiers[name]["enabled"] else ():
+            sets[name][pid] = sorted({*previous[name][pid], *met[name].get(pid, ())})
 
     def counts(name: str, found: dict) -> str:
         """`4 legs on Sleeper, 3 on PrizePicks ≥ +1.0%`, most legs first."""
         (first, legs), *rest = sorted(found.items(), key=lambda item: -len(item[1]))
-        said = [f"{len(legs)} {'leg' if len(legs) == 1 else 'legs'} on {on(platforms[first])}",
-                *(f"{len(more)} on {on(platforms[pid])}" for pid, more in rest)]
+        said = [f"{len(legs)} {'leg' if len(legs) == 1 else 'legs'} on {platform_name(platforms[first])}",
+                *(f"{len(more)} on {platform_name(platforms[pid])}" for pid, more in rest)]
         return f"{', '.join(said)} {bar(tiers[name]['edge'])}"
 
     shown = best_anywhere(list(platforms.values()))[:TOP]
@@ -148,7 +150,7 @@ def compose(outcome: dict, tiers: dict, previous: dict, at: datetime) -> tuple[A
         priority, title = QUIET, f"{repeat.upper()}, unchanged · {counts(repeat, met[repeat])} · {time}"
     else:
         priority = QUIET
-        title = f"{time} · best {pct(shown[0][0]['edge'])} on {on(shown[0][1])}" if shown else f"{time} · no legs priced"
+        title = f"{time} · best {pct(shown[0][0]['edge'])} on {platform_name(shown[0][1])}" if shown else f"{time} · no legs priced"
     return Alert(priority, title, body), sets
 
 
@@ -311,7 +313,8 @@ Legs = Annotated[int, Field(strict=True, ge=1, le=6)]
 
 
 class Tier(BaseModel):
-    """An alert tier: met when at least `legs` games' best legs reach `edge` (percentage points, shown as %)."""
+    """An alert tier: met when at least `legs` games' best legs on one platform reach `edge` (percentage points,
+    shown as %)."""
 
     model_config = ConfigDict(extra="forbid")
 

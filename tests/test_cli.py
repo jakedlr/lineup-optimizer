@@ -244,7 +244,7 @@ def _row(sport, game, player, line, stat_label, prob, promo_type=""):
 
 def entry(**found):
     return {"id": "prizepicks", "name": "PrizePicks", "status": "ok", "reason": "", "estimated": False, "board": None,
-            "promo": None, "promo_note": "", "left_out": {}, "ref_slip": None, "legs": [], "slips": [], "unmatched": {},
+            "promo": None, "promo_note": "", "left_out": {}, "missing": [], "ref_slip": None, "legs": [], "slips": [], "unmatched": {},
             "unmatched_lines": [], "warnings": [], **found}
 
 

@@ -530,6 +530,18 @@ def test_a_platform_that_failed_keeps_what_it_was_last_alerted_for():
     assert compose(both, previous=after)[0].priority == 1, "back with the same legs: nothing new"
 
 
+def test_a_platform_missing_part_of_its_board_keeps_what_it_was_last_alerted_for():
+    """One league's request failing takes its legs away for a run; they aren't news when it's back."""
+    whole = across(platform("underdog", *HIGH4))
+    _, sets = compose(whole)
+    part = across({**platform("underdog", *HIGH4[:4]), "missing": ["NBA"]})
+    quiet, after = compose(part, previous=sets)
+    assert quiet.priority == 1
+    assert compose(whole, previous=after)[0].priority == 1
+    more = across({**platform("underdog", *HIGH4, leg("New", "NHL:LA-VGK", 0.02)), "missing": ["NBA"]})
+    assert compose(more, previous=after)[0].priority == 4, "a new leg is still news"
+
+
 def test_a_switched_off_tier_forgets_a_failed_platforms_legs_too():
     _, sets = compose(across(platform("sleeper", *HIGH4)))
     down = across(platform("prizepicks", *HIGH4), platform("sleeper", status="failed"))
