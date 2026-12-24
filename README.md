@@ -152,8 +152,8 @@ board is more than 30 minutes old.
 - **Books**: each book's probability. *books differ* flags a gap of 3 percentage points or more.
 - **Notes**: *same game* marks a pick from a game already listed higher up. It's shown, but
   never put in the same lineup. *taco (modelled)* marks an estimated promo line (see below).
-- **Best slips**: the top lineup for each type and size, sorted by EV. One above +25% of the stake with no promo is marked
-  *Unusually high*: check its payout in the app, as a payout that changed is likelier than a find that good.
+- **Best slips**: the top lineup for each type and size, sorted by EV. In the app, one above +25% of the stake with no promo
+  is marked *Unusually high*: check its payout in the app, as a payout that changed is likelier than a find that good.
 - **Unpriced lines**: the platform's lines skipped and why. *Show lines* in the app, or `-v` on the CLI,
   lists them.
 - **Warnings** include a book that has games in the window but no player props posted yet. Books

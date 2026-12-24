@@ -94,6 +94,19 @@ describe('Overview rows', () => {
     expect(detail('Sleeper')).toHaveTextContent('clear the Flex 6 break-even: 54.4% at 1x')
   })
 
+  const plainSlip = { ...entry.slips[0], legs: entry.slips[0].legs.map((l) => ({ ...l, promo_type: '' })) }
+
+  it("says on its row to check a payout that looks too good, and counts one leg as one", async () => {
+    await ran(platforms([{ slips: [{ ...plainSlip, ev_pct: 0.4 }] }, { legs: sleeperEntry.legs.slice(0, 1) }]))
+    expect(rows()[0]).toHaveTextContent(/check the payout$/)
+    expect(rows()[1]).toHaveTextContent(/1 leg priced$/)
+  })
+
+  it('leaves a promo leg entered by hand off a row whose best slip does without it', async () => {
+    await ran(platforms([{ promo: 'promo leg', slips: [plainSlip] }, {}]))
+    expect(within(overview()).queryByText('promo leg')).not.toBeInTheDocument()
+  })
+
   it('marks an estimated platform, and a promo its EV counts on', async () => {
     await ran(platforms([{ promo: 'bonus' }, { estimated: true }]))
     expect(within(rows()[0]).getByText('Estimated')).toBeInTheDocument()

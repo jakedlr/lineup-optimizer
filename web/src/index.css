@@ -425,12 +425,16 @@ input[type='search']::-webkit-search-cancel-button { filter: grayscale(1) bright
   list-style: none; margin: 0; padding: 0; overflow: hidden;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card);
   transition: opacity 180ms ease;
+  /* The rows share these columns through subgrid, so their figures line up however wide the largest is. */
+  display: grid; column-gap: 16px;
+  grid-template-columns: minmax(9rem, 14rem) minmax(6rem, 10rem) minmax(7.5rem, max-content) 4.5rem minmax(0, 1fr) 12px;
 }
+.overview-rows > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
 .overview-rows[data-stale] { opacity: 0.5; }
 .overview-rows li + li { border-top: 1px solid var(--rule); }
 .overview-row {
-  display: grid; grid-template-columns: minmax(9rem, 14rem) minmax(6rem, 10rem) minmax(7.5rem, max-content) 4.5rem minmax(0, 1fr) 12px;
-  align-items: center; gap: 4px 16px; min-height: 52px; padding: 10px 20px; color: inherit; text-decoration: none;
+  display: grid; grid-column: 1 / -1; grid-template-columns: subgrid;
+  align-items: center; row-gap: 4px; min-height: 52px; padding: 10px 20px; color: inherit; text-decoration: none;
 }
 .overview-row[aria-current] { background: var(--raised); }
 .overview-row[aria-current] .badge { background: var(--surface); } /* the row is the pill's own grey */
@@ -497,8 +501,12 @@ input[type='search']::-webkit-search-cancel-button { filter: grayscale(1) bright
   .slip-leg .who { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
   .slip-leg .pick { grid-column: 2 / -1; grid-row: 2; white-space: normal; }
 }
-/* The narrowest phones: the player takes the first line, so a long name isn't squeezed into a sliver of it. */
-@media (max-width: 22.5rem) {
+/* Small phones: a little less between the columns, so a long name takes two lines, not three. */
+@media (max-width: 24rem) {
+  .slip ul { column-gap: 8px; }
+}
+/* The narrowest: the player takes the first line, so a long name isn't squeezed into a sliver of it. */
+@media (max-width: 23.25rem) {
   .slip-leg .who { grid-column: 2 / -1; grid-row: 1; }
   .slip-leg .tag, .slip-leg .muted:not(.pays) { grid-row: 2; }
   .slip-leg .pick { grid-row: 3; }
@@ -508,7 +516,7 @@ input[type='search']::-webkit-search-cancel-button { filter: grayscale(1) bright
   padding: 0 7px; border-radius: 999px; color: var(--pill-ink); background: var(--pill-bg); white-space: nowrap;
 }
 
-.table-wrap { overflow-x: auto; }
+.table-wrap { position: relative; overflow-x: auto; } /* holds its hidden labels too: they'd widen the page */
 table { border-collapse: collapse; width: 100%; }
 th, td { padding: 0 12px; height: 44px; text-align: left; border-bottom: 1px solid var(--rule); }
 th { height: 38px; font-weight: 400; font-size: var(--fs-small); color: var(--muted); border-bottom-color: var(--border); }
@@ -533,7 +541,7 @@ td.num { font-variant-numeric: tabular-nums; }
 @media (width > 40rem) and (width <= 68.75rem) {
   .legs-table .c-sport, .legs-table .c-matchup { display: none; }
   /* The overview's state goes under the slip, where there's room for it. */
-  .overview-row { grid-template-columns: minmax(8rem, 1fr) minmax(8rem, 1fr) minmax(7.5rem, max-content) 4.5rem 12px; }
+  .overview-rows { grid-template-columns: minmax(8rem, 1fr) minmax(8rem, 1fr) minmax(7.5rem, max-content) 4.5rem 12px; }
   .o-state, .o-state[data-wide] { grid-column: 2 / 5; text-align: left; }
   .o-go { grid-row: 1; }
   .c-player .sub { display: block; font-size: var(--fs-small); font-weight: 400; color: var(--muted); white-space: nowrap; }
@@ -552,7 +560,8 @@ td.num { font-variant-numeric: tabular-nums; }
     content: ''; width: 7px; height: 7px; margin: 0 8px 0 2px; transform: rotate(45deg);
     border-left: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
   }
-  .overview-row { grid-template-columns: minmax(0, 1fr) auto 12px; padding: 12px 16px; }
+  /* Each row its own grid here: figures end at the same edge anyway, and the largest needn't squeeze every row's slip. */
+  .overview-row { grid-template-columns: minmax(0, 1fr) auto 12px; column-gap: 16px; padding: 12px 16px; }
   .o-name, .o-slip { grid-column: 1; }
   .o-ev { grid-column: 2; grid-row: 1; }
   .o-pct { grid-column: 2; grid-row: 2; }

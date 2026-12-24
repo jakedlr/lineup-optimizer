@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { PlatformOption, PlatformReport, Slip } from './api'
-import { ago, counted, minutesSince, sentence, signedMoney, signedPct, signOf, slipName, STALE_MINUTES } from './format'
+import { ago, counted, minutesSince, promoBehind, sentence, signedMoney, signedPct, signOf, slipName, STALE_MINUTES, tooGood } from './format'
 import { useNow } from './useNow'
 
 /** A platform's line in the overview: what the shown report says of it, if anything. */
@@ -55,6 +55,12 @@ function State({ row, ran }: { row: Row; ran: Ran | null }) {
           </span>
         </>
       )}
+      {row.best && tooGood(row.best, entry.promo) && (
+        <>
+          {' · '}
+          <span className="warn">check the payout</span>
+        </>
+      )}
     </>
   )
 }
@@ -71,8 +77,8 @@ interface Props {
   children?: ReactNode
 }
 
-/** The promo a row's EV counts on: the one chosen for the run, or a promo pick from the board in its best slip. */
-const promoOf = (r: Row) => r.entry?.promo || r.best?.legs.find((l) => l.promo_type)?.promo_type
+/** The promo a row's EV counts on. */
+const promoOf = (r: Row) => r.best && promoBehind(r.best, r.entry?.promo ?? null)
 
 /** One row per platform, each a link that opens it. */
 export function Overview({ rows, open, ran, stale, busy, children }: Props) {

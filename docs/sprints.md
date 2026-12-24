@@ -805,17 +805,22 @@ of what its app shows.
 - [x] All three platforms run fresh in under 45 s
 - [x] README and DESIGN read end to end; dead code deleted
 - [ ] The user has decided what happens to `EXPANSION.md`
-- [ ] Review done, fixes in a second commit
+- [x] Review done, fixes in a second commit
 
 **Notes**
 - Timing, 2026-12-23, all leagues, 48 hours, fresh boards and odds: 19 s, of which the odds took 10 s (59 requests). An
   earlier run spent 14 s on 71 requests.
 - The worst case lives in `web/e2e/worst-case.ts`, and answers every API call itself. It broke four things, each fixed: a
-  slip's pick ran off a phone's screen, names shattered over five lines at 320 wide, a large EV ran into its percentage in
+  slip's pick ran off a phone's screen, names shattered over five lines on small phones, a large EV ran into its percentage in
   the overview, and one of something was "1 legs".
 - `EXPANSION.md` §11 promised a warning on an EV above +25% of the stake with no promo. It had never been built.
-- The motion review found nothing to change: every transition is under 300 ms and on transform, opacity or colour (the
+- The motion review found nothing to change: every transition is under 300 ms and moves nothing but transforms (the
   progress bar's 250 ms is linear on purpose), hover is gated, reduced motion drops movement.
 - `inspect.mjs` still warns that 3 of 15 blocks start on the first desktop screen. That's the order signed off in Sprint 12, with
   the setup above the report.
+- The review found the first fixes wanting: the overview's columns no longer lined up, names still broke on 375px phones, and
+  a promo leg entered by hand silenced the warning on slips without it. It also found sideways scroll just above 640 wide,
+  older than this sprint. Checking a
+  width either side of each breakpoint would have caught most of it: `worst-case.spec.ts` now does.
+- The overview's row says "check the payout" too, as a phone shows it alone.
 - Dead code: one unused import. No unused CSS or modules.

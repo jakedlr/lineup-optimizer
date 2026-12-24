@@ -1,4 +1,4 @@
-import type { Leg } from './api'
+import type { Leg, PlatformReport, Slip } from './api'
 
 export const STALE_MINUTES = 30
 
@@ -60,6 +60,19 @@ export const bookAbbr = (book: string) => BOOK_ABBR[book] ?? book
 
 /** A slip as its platform names it: "Power 2", "Flex 5", "Max 3". */
 export const slipName = (slip: { name: string; size: number }) => `${slip.name} ${slip.size}`
+
+/**
+ * The promo a slip's EV counts on: a bonus or boost covers every slip of its platform, a promo leg only the slips that hold
+ * one.
+ */
+export function promoBehind(slip: Slip, runs: PlatformReport['promo']): string | undefined {
+  const held = slip.legs.find((l) => l.promo_type)?.promo_type
+  return runs === 'promo leg' ? held && runs : runs || held
+}
+
+/** Above this share of the stake, an EV no promo explains is likelier a payout that changed than a find. */
+const TOO_GOOD = 0.25
+export const tooGood = (slip: Slip, runs: PlatformReport['promo']) => slip.ev_pct > TOO_GOOD && !promoBehind(slip, runs)
 
 /** A local 24-hour clock time, "14:15". */
 export function clock(iso: string): string {

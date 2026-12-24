@@ -38,8 +38,18 @@ describe('Best Slips money', () => {
     expect(flagged).toHaveLength(1)
     expect(flagged[0].closest('article')).toHaveTextContent('+25.1%')
     unmount()
-    view(reportWith({ promo: 'boost 1.4x', slips: [at(2, 0.9)] }))
+    const boosted = view(reportWith({ promo: 'boost 1.4x', slips: [at(2, 0.9)] }))
     expect(screen.queryByText(/check the payout/i)).not.toBeInTheDocument()
+    boosted.unmount()
+    // A promo leg entered by hand explains only the slips that hold it.
+    view(reportWith({ promo: 'promo leg', slips: [at(2, 0.9, 'manual'), at(3, 0.6)] }))
+    expect(screen.getByText(/check the payout/i).closest('article')).toHaveTextContent('+60.0%')
+  })
+
+  it('speaks of one leg and one line as one', () => {
+    view(reportWith({ legs: [{ ...entry.legs[0], edge: 0.1 }], unmatched: { 'no exact line': 1 } }))
+    expect(within(legsRegion()).getByText(/^1 of 1 leg clears the /)).toBeInTheDocument()
+    expect(screen.getByText('1 line on the board had no usable two-sided sportsbook price.')).toBeInTheDocument()
   })
 
   it('drops the "one leg per game" helper', () => {

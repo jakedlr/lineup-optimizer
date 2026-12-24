@@ -1,45 +1,46 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { serve, worstReport } from './worst-case.ts'
 
 // The page holds up with the longest names, largest figures and lone items a run can bring (web/e2e/worst-case.ts).
 
-for (const [width, height] of [[320, 700], [390, 844], [768, 1024], [1440, 900]]) {
+const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+
+/** Where each match's text ends (not its box, which text can run out of), and how tall it stands. */
+const texts = (page: Page, selector: string) =>
+  page.locator(selector).evaluateAll((found) =>
+    found.map((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      const { left, right, height } = range.getBoundingClientRect()
+      return { left, right, height, card: el.closest('.slip')?.getBoundingClientRect().right ?? Infinity }
+    }),
+  )
+
+for (const [width, height] of [[320, 700], [360, 740], [375, 667], [390, 844], [641, 900], [768, 1024], [1101, 800], [1440, 900]]) {
   test.describe(`${width} wide`, () => {
     test.use({ viewport: { width, height } })
 
     test('nothing runs off the page or over its neighbour', async ({ page }) => {
-      await serve(page, worstReport())
+      const report = worstReport()
+      const [failed, , underdog] = report.platforms
+      // A second row with an ordinary figure, to line up with the largest.
+      report.platforms[0] = { ...underdog, id: failed.id, name: failed.name, estimated: false, slips: [{ ...underdog.slips[0], ev: 12.5, ev_pct: 0.00125 }] }
+      await serve(page, report)
       await page.goto('/')
-      const overview = page.getByRole('region', { name: 'Overview' })
-      const best = overview.getByRole('link', { name: /^Underdog/ })
-      const [ev, pct] = [(await best.locator('.o-ev').boundingBox())!, (await best.locator('.o-pct').boundingBox())!]
-      const text = await best.locator('.o-ev').evaluate((el) => {
-        const range = document.createRange()
-        range.selectNodeContents(el)
-        return range.getBoundingClientRect().width
-      })
-      expect(text).toBeLessThanOrEqual(ev.width + 0.5) // the figure stays inside its own column
-      expect(ev.x + ev.width <= pct.x || ev.y + ev.height <= pct.y).toBe(true)
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+      await expect(page.locator('.overview-row')).toHaveCount(3)
+      const [evs, pcts] = [await texts(page, '.o-ev'), await texts(page, '.o-pct')]
+      expect(evs).toHaveLength(2)
+      if (width > 640) evs.forEach((ev, i) => expect(ev.right).toBeLessThanOrEqual(pcts[i].left))
+      for (const column of [evs, pcts]) expect(Math.abs(column[0].right - column[1].right)).toBeLessThan(1.5)
+      expect(await sideways(page)).toBeLessThanOrEqual(0)
 
-      await best.click()
+      await page.locator('.overview-row').first().click()
       await expect(page.getByRole('heading', { name: 'Underdog', exact: true })).toBeVisible()
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
-      const slip = page.locator('.slip').first()
-      const card = (await slip.boundingBox())!
-      for (const pick of await slip.locator('.pick').all()) {
-        const box = (await pick.boundingBox())!
-        expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width)
-      }
-      for (const name of await slip.locator('.who').all()) expect((await name.boundingBox())!.height).toBeLessThan(50) // two lines at most
+      expect(await sideways(page)).toBeLessThanOrEqual(0)
+      for (const name of await texts(page, '.slip .who')) expect(name.height).toBeLessThan(50) // two lines at most
+      // Wider than a phone, a leg too long for its card scrolls inside it.
+      if (width <= 640) for (const pick of await texts(page, '.slip .pick')) expect(pick.right).toBeLessThanOrEqual(pick.card)
     })
   })
 }
-
-test('one of something is not many', async ({ page }) => {
-  await serve(page, worstReport())
-  await page.goto('/#sleeper')
-  await expect(page.getByRole('link', { name: /^Sleeper/ })).toContainText('1 leg priced')
-  await expect(page.getByText('· 1 line', { exact: true })).toBeVisible()
-  await expect(page.getByText('1 line on the board had no usable two-sided book price.')).toBeVisible()
-})

@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test'
 import type { Leg, PlatformReport, Report, Slip } from '../src/api.ts'
 
-// The longest and shortest a run can really bring: names from the leagues' rosters, stat labels from stats.json, the
-// largest stake the settings take, a feed's error with its whole address, one leg, a thousand legs. Every API call the
-// page makes is answered here, so no server's state is read or changed.
+// The longest and shortest a run can really bring: names from the leagues' rosters, stat labels from stats.json, a
+// stake with five figures, a feed's error with its whole address, one leg, a thousand legs. Every API call the
+// page makes is answered here, so it never reaches the server.
 
 const NOW = Date.now()
 const minutesAgo = (n: number) => new Date(NOW - n * 60_000).toISOString()

@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import { AlertNote } from './AlertNote'
-import type { AlertOutcome, Leg, PlatformReport, Report, Slip } from './api'
+import type { AlertOutcome, Leg, PlatformReport, Report } from './api'
 import {
   ago,
   bookAbbr,
@@ -16,6 +16,7 @@ import {
   slipName,
   STALE_MINUTES,
   times,
+  tooGood,
 } from './format'
 import { Segmented } from './Segmented'
 import type { Settings } from './settings'
@@ -79,12 +80,6 @@ function LegLine({ leg, pays }: { leg: Leg; pays: boolean }) {
     </li>
   )
 }
-
-/** Above this share of the stake, an EV no promo explains is likelier a payout that changed than a find. */
-const TOO_GOOD = 0.25
-
-/** Whether a slip's EV looks too good: a promo, on the run or in the slip, is reason enough for a high one. */
-const tooGood = (s: Slip, promo: string | null) => s.ev_pct > TOO_GOOD && !promo && !s.legs.some((l) => l.promo_type)
 
 function BestSlips({ entry: report, slipType, slipSize, onFilter }: Pick<Props, 'entry' | 'slipType' | 'slipSize' | 'onFilter'>) {
   const sizes = [...new Set(report.slips.map((s) => s.size))].sort()
@@ -162,6 +157,7 @@ function TopLegs({ entry: report, top }: { entry: PlatformReport; top: number })
   const bar = ref && { name: `${slipName(ref)} break-even`, at: atPar ? `${pct(ref.break_even)} at 1x` : pays ? `prob × pays of ${ref.break_even.toFixed(3)}` : pct(ref.break_even) }
   // Clears as its edge figure reads: a "0.0%" is break-even, which clears; a leg with no edge doesn't.
   const clears = (l: Leg) => l.edge !== undefined && signOf(l.edge, 1, 100) >= 0
+  const clearing = report.legs.filter(clears).length
   const firstBelow = legs.findIndex((l) => !clears(l))
   // Every book that priced a leg, in one order, so each keeps its own column of figures.
   const books = [...new Set(report.legs.flatMap((l) => Object.keys(l.books)))].sort()
@@ -173,7 +169,7 @@ function TopLegs({ entry: report, top }: { entry: PlatformReport; top: number })
       ) : (
         <>
           <p className="muted small">
-            {report.legs.filter(clears).length.toLocaleString('en-US')} of {counted(report.legs.length, 'leg')} clear the {bar && (pays ? `${bar.name}: ${bar.at}` : `${bar.name} (${bar.at})`)}
+            {clearing.toLocaleString('en-US')} of {counted(report.legs.length, 'leg')} {report.legs.length === 1 ? 'clears' : 'clear'} the {bar && (pays ? `${bar.name}: ${bar.at}` : `${bar.name} (${bar.at})`)}
           </p>
           <div className="table-wrap">
             <table className="legs-table">
@@ -269,7 +265,7 @@ function Unpriced({ entry: report }: { entry: PlatformReport }) {
         <p className="muted">Every line in the window was priced.</p>
       ) : (
         <>
-          <p className="muted small">{counted(total, 'line')} on the board had no usable two-sided book price.</p>
+          <p className="muted small">{counted(total, 'line')} on the board had no usable two-sided sportsbook price.</p>
           <ul className="counts">
             {counts.map(([reason, n]) => (
               <li key={reason}>
