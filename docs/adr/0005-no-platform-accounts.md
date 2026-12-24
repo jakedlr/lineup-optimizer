@@ -1,6 +1,6 @@
 # The app never uses the user's platform accounts
 
-This matters most for platforms that come later (`EXPANSION.md` §12). Betr's board needs a login, and Chalkboard's and Boom's need their phone apps. We read only what a platform serves without an account. Betr's board is uploaded from the user's own browser, and platforms that can't be read get a slip check instead. A token would tie automated requests to an account holding the user's money and promos, and a leaked one could be used to act as him.
+This matters most for platforms that come later (`docs/EXPANSION.md` §12). Betr's board needs a login, and Chalkboard's and Boom's need their phone apps. We read only what a platform serves without an account. Betr's board is uploaded from the user's own browser, and platforms that can't be read get a slip check instead. A token would tie automated requests to an account holding the user's money and promos, and a leaked one could be used to act as him.
 
 ## Consequences
 

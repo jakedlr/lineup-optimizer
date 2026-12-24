@@ -3,7 +3,7 @@
 One engine (`src/ppopt/`) behind two front doors: the `./getOdds` CLI and a FastAPI + React app shipped as one
 Docker image. Terms follow `GLOSSARY.md`; the architecture is `docs/adr/0001-web-app-single-container.md`; the build
 log and each sprint's done criteria are in `docs/sprints.md`. Platforms are described in `platforms.json` and ADR
-0004; the expansion plan is `EXPANSION.md`.
+0004; the expansion plan is `docs/EXPANSION.md`.
 
 ## Skills
 

@@ -19,7 +19,7 @@ GAMES = f"{API}/scores/lines_game_picker"
 PLAYERS = f"{API}/v1/players/{{league}}"
 NAMES_KEPT = 24 * 3600  # seconds; a league's names run to megabytes and hardly change
 
-# {the feed's league: ours}: the leagues whose lines and multipliers matched the app (EXPANSION.md §3).
+# {the feed's league: ours}: the leagues whose lines and multipliers matched the app (docs/EXPANSION.md §3).
 LEAGUES = {"nba": "NBA", "nhl": "NHL"}
 LEFT_OUT = {"NFL": "its public NFL feed doesn't match the app", "MLB": "its lines haven't been checked against the app"}
 FEED = "Sleeper's public feed"

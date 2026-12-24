@@ -110,7 +110,7 @@ def test_break_even_flex_six(table):
 
 
 # --- picks that pay individually (Sleeper) ----------------------------------------------------
-# Every figure below was read off the app (EXPANSION.md §3), not worked out here.
+# Every figure below was read off the app (docs/EXPANSION.md §3), not worked out here.
 
 NFL = (1.77, 1.62, 1.79, 1.86, 1.78, 1.78, 6.09, 1.87)
 NHL = (1.78, 1.78, 1.81, 1.81, 1.75)
@@ -286,7 +286,7 @@ def test_a_boost_counts_the_payout_cap():
 
 
 def test_a_sleeper_slip_with_a_promo_pick_gets_no_size_bonus():
-    picks = [2.07, 1.98, 1.78]  # slip A in EXPANSION.md: its third pick was free
+    picks = [2.07, 1.98, 1.78]  # slip A in docs/EXPANSION.md: its third pick was free
     assert sleeper().payout("power", 3, picks, promo_pick=True) == pytest.approx(7.29, abs=0.01)
     assert sleeper().payout("flex", 3, picks, promo_pick=True) == pytest.approx(3.77, abs=0.01)
     certain = [(1.0, m) for m in picks]

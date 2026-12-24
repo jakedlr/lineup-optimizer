@@ -7,6 +7,9 @@ The plan for growing this repo from PrizePicks alone to several pick'em **platfo
 long-term goal is still every profitable lineup-style betting app; what's known about the others is kept in §12, with no
 sprints and no work until the user asks.
 
+**Status, 2026-12-23:** every sprint in §8 is built. Still open: the day of auto runs in Sprint 17. Kept for its slips checked
+against the apps (§3) and its notes on later platforms (§12). Paths below are from the repo's root.
+
 ## 0. Start here (agent)
 
 You were pointed at this file and told to get started. Do this, in order:

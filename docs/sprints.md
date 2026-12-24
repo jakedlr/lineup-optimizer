@@ -25,7 +25,7 @@ architecture is in `docs/adr/0001-web-app-single-container.md`.
 | 17 | Auto runs and alerts across platforms | Alerts name the platform; one failure doesn't stop auto runs |
 | 18 | Polish and hardening | UX review done; all platforms fresh in under 45 s |
 
-Only PrizePicks, Sleeper and Underdog for now. Other platforms are in `EXPANSION.md` §12, with no sprints yet.
+Only PrizePicks, Sleeper and Underdog for now. Other platforms are in `docs/EXPANSION.md` §12, with no sprints yet.
 
 ## Sprint 0: Tooling and walking skeleton
 
@@ -626,16 +626,16 @@ folded or compacted.
 
 ## Sprint 13: the platform seam, and what's really out there
 
-**Goal:** PrizePicks runs through the new platform seam with nothing visibly changed, and every guess in `EXPANSION.md`
+**Goal:** PrizePicks runs through the new platform seam with nothing visibly changed, and every guess in `docs/EXPANSION.md`
 §3 has an answer.
 
 **Done criteria**
-- [x] `EXPANSION.md` §10's terms, ADRs 0004 and 0005 and the backlog are in the docs, committed alone
+- [x] `docs/EXPANSION.md` §10's terms, ADRs 0004 and 0005 and the backlog are in the docs, committed alone
 - [x] `tools/probe.py` reads each public feed politely, saves raw answers to `samples/probe/`, and stops at a refusal
 - [x] `platforms.json` (overridable from `config/`), `sources/platforms.py`, `PlatformLine` and `Leg.platform`;
       PrizePicks' report equals the one recorded before the change, for a cash, boosted and bonus run
 - [x] An unknown payout model is refused by name; a `config/platforms.json` override is used
-- [x] `EXPANSION.md` §3 updated; fixtures trimmed for the platforms that answered
+- [x] `docs/EXPANSION.md` §3 updated; fixtures trimmed for the platforms that answered
 - [x] Underdog's payout rule matches the user's app (2026-12-23): every size and tier of an NHL ladder, 22 figures,
       and an NBA one, 14 figures, from the feed's own modifiers
 - [x] Sleeper's payout rule: settled (2026-12-23), and it passed a test ladder it wasn't fitted to
@@ -655,7 +655,7 @@ folded or compacted.
 
 **Notes**
 - No NHL or MLB stat names were found: Sleeper, Underdog and ParlayPlay had no NHL props posted, and MLB is out of
-  season. Rerun the probe on an NHL evening. (Underdog's NHL names were read on 2026-12-23: `EXPANSION.md` §3.)
+  season. Rerun the probe on an NHL evening. (Underdog's NHL names were read on 2026-12-23: `docs/EXPANSION.md` §3.)
 - `platforms.json` accepts only `fixed_table` for now; the other two payout models arrive with the code that prices them.
 - `checked` is null for PrizePicks: `payouts.json` hasn't changed since the first commit and no check was recorded.
 
@@ -663,7 +663,7 @@ folded or compacted.
 fixed (the code ones test-first):
 - An unusable `config/platforms.json` always says what's wrong: not JSON, not an object, or a payout file that isn't
   there used to escape as a bare exception. `/api/options` answers with that message instead of a plain 500.
-- `EXPANSION.md` §3 gained ParlayPlay's stat names, and three details an adapter could trip on.
+- `docs/EXPANSION.md` §3 gained ParlayPlay's stat names, and three details an adapter could trip on.
 - `tests/test_probe.py` holds the probe to one request, never retried, when a platform refuses.
 - `make test` (669 pytest, 282 Vitest) and `make e2e` (64) green, with no change under `web/`.
 
@@ -671,7 +671,7 @@ fixed (the code ones test-first):
 so probe before planning a platform in detail.
 
 **Scope change (2026-12-23):** the user narrowed the plan to Sleeper and Underdog beside PrizePicks. Dabble, ParlayPlay, the
-slip check and Betr moved to `EXPANSION.md` §12; Underdog is now Sprint 15, and promos, auto runs and alerts, and polish are
+slip check and Betr moved to `docs/EXPANSION.md` §12; Underdog is now Sprint 15, and promos, auto runs and alerts, and polish are
 16 to 18. `tools/probe.py` asks only Sleeper and Underdog unless another is named.
 
 **Correction (2026-12-23):** an earlier version of this entry called Sleeper's rule confirmed, from one slip. Two more
@@ -684,7 +684,7 @@ one that wasn't used.
 (Sprint 13), so NFL lines from it are left out and the run says so. PrizePicks still covers NFL.
 
 **Done criteria**
-- [x] The per-pick payout model pays what the app showed on every ladder in `EXPANSION.md` §3: Max to the cent or so, Flex within
+- [x] The per-pick payout model pays what the app showed on every ladder in `docs/EXPANSION.md` §3: Max to the cent or so, Flex within
       1% when all hit, capped at 1000x and 600x
 - [x] A line is played on the side with the higher `p × m`; the best slip equals brute force on 9 games
 - [x] Sleeper's board is read from its public feed, with player names kept for a day and start times from the game picker
@@ -713,7 +713,7 @@ one that wasn't used.
 of what its app shows.
 
 **Done criteria**
-- [x] The base-table payout model shows what the app showed on every ladder of different games in `EXPANSION.md` §3: 39
+- [x] The base-table payout model shows what the app showed on every ladder of different games in `docs/EXPANSION.md` §3: 39
       figures, to the last digit the app prints
 - [x] A Flex that misses pays only its hits' modifiers; the payout factor scales EV, is read from
       `underdog_payouts.json`, and a bad one is refused by name
@@ -794,17 +794,17 @@ of what its app shows.
 - Known, from Sprint 16: a tier can count one leg too few when a platform has several promo legs, as only its best promo leg is
   considered, even in a game a usual leg already covers. Left as it is: it can only make an alert quieter.
 - The legs listed can be on a platform other than the title's, where they're better still. That follows from listing each once,
-  on its best (decision 10 in `EXPANSION.md`).
+  on its best (decision 10 in `docs/EXPANSION.md`).
 
 ## Sprint 18: polish and hardening
 
 **Goal:** it feels like one tool.
 
 **Done criteria**
-- [x] The page reviewed against `EXPANSION.md` §6, its motion against `review-animations`, and its layout with worst-case data
+- [x] The page reviewed against `docs/EXPANSION.md` §6, its motion against `review-animations`, and its layout with worst-case data
 - [x] All three platforms run fresh in under 45 s
 - [x] README and DESIGN read end to end; dead code deleted
-- [ ] The user has decided what happens to `EXPANSION.md`
+- [x] The user has decided what happens to `EXPANSION.md`: kept, moved to `docs/`
 - [x] Review done, fixes in a second commit
 
 **Notes**
@@ -813,7 +813,7 @@ of what its app shows.
 - The worst case lives in `web/e2e/worst-case.ts`, and answers every API call itself. It broke four things, each fixed: a
   slip's pick ran off a phone's screen, names shattered over five lines on small phones, a large EV ran into its percentage in
   the overview, and one of something was "1 legs".
-- `EXPANSION.md` §11 promised a warning on an EV above +25% of the stake with no promo. It had never been built.
+- `docs/EXPANSION.md` §11 promised a warning on an EV above +25% of the stake with no promo. It had never been built.
 - The motion review found nothing to change: every transition is under 300 ms and moves nothing but transforms (the
   progress bar's 250 ms is linear on purpose), hover is gated, reduced motion drops movement.
 - `inspect.mjs` still warns that 3 of 15 blocks start on the first desktop screen. That's the order signed off in Sprint 12, with

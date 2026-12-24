@@ -127,7 +127,7 @@ def parlayplay(p: Probe):
 
 
 PROBES = {"sleeper": sleeper, "dabble": dabble, "underdog": underdog, "parlayplay": parlayplay}
-CURRENT = ("sleeper", "underdog")  # the rest wait (EXPANSION.md §12): asked only when named
+CURRENT = ("sleeper", "underdog")  # the rest wait (docs/EXPANSION.md §12): asked only when named
 
 
 def probe(platform: str) -> str:
