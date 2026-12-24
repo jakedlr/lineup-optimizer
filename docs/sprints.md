@@ -822,5 +822,7 @@ of what its app shows.
   a promo leg entered by hand silenced the warning on slips without it. It also found sideways scroll just above 640 wide,
   older than this sprint. Checking a
   width either side of each breakpoint would have caught most of it: `worst-case.spec.ts` now does.
+- Lining the columns up pushed the overview's EVs off its card on phones, with every test green, as the card clips what runs past
+  it. Looking at the live page found it, in the version already pushed; the spec now measures against the card.
 - The overview's row says "check the payout" too, as a phone shows it alone.
 - Dead code: one unused import. No unused CSS or modules.

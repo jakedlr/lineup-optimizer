@@ -34,6 +34,11 @@ for (const [width, height] of [[320, 700], [360, 740], [375, 667], [390, 844], [
       if (width > 640) evs.forEach((ev, i) => expect(ev.right).toBeLessThanOrEqual(pcts[i].left))
       for (const column of [evs, pcts]) expect(Math.abs(column[0].right - column[1].right)).toBeLessThan(1.5)
       expect(await sideways(page)).toBeLessThanOrEqual(0)
+      // The card clips what runs past it, so the page's width wouldn't show a figure or an arrow lost off its edge.
+      const spare = await page.locator('.overview-row').evaluateAll((rows) =>
+        rows.map((row) => row.closest('ul')!.getBoundingClientRect().right - Math.max(...[...row.children].map((c) => c.getBoundingClientRect().right))),
+      )
+      for (const gap of spare) expect(gap).toBeGreaterThanOrEqual(16)
 
       await page.locator('.overview-row').first().click()
       await expect(page.getByRole('heading', { name: 'Underdog', exact: true })).toBeVisible()

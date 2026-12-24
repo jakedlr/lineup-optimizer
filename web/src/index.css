@@ -425,9 +425,10 @@ input[type='search']::-webkit-search-cancel-button { filter: grayscale(1) bright
   list-style: none; margin: 0; padding: 0; overflow: hidden;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card);
   transition: opacity 180ms ease;
-  /* The rows share these columns through subgrid, so their figures line up however wide the largest is. */
+  /* The rows share these columns through subgrid, so their figures line up however wide the largest is. The outer two hold a
+     row's 20px side padding as well. */
   display: grid; column-gap: 16px;
-  grid-template-columns: minmax(9rem, 14rem) minmax(6rem, 10rem) minmax(7.5rem, max-content) 4.5rem minmax(0, 1fr) 12px;
+  grid-template-columns: minmax(calc(9rem + 20px), calc(14rem + 20px)) minmax(6rem, 10rem) minmax(7.5rem, max-content) 4.5rem minmax(0, 1fr) 32px;
 }
 .overview-rows > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
 .overview-rows[data-stale] { opacity: 0.5; }
@@ -541,7 +542,7 @@ td.num { font-variant-numeric: tabular-nums; }
 @media (width > 40rem) and (width <= 68.75rem) {
   .legs-table .c-sport, .legs-table .c-matchup { display: none; }
   /* The overview's state goes under the slip, where there's room for it. */
-  .overview-rows { grid-template-columns: minmax(8rem, 1fr) minmax(8rem, 1fr) minmax(7.5rem, max-content) 4.5rem 12px; }
+  .overview-rows { grid-template-columns: minmax(calc(8rem + 20px), 1fr) minmax(8rem, 1fr) minmax(7.5rem, max-content) 4.5rem 32px; }
   .o-state, .o-state[data-wide] { grid-column: 2 / 5; text-align: left; }
   .o-go { grid-row: 1; }
   .c-player .sub { display: block; font-size: var(--fs-small); font-weight: 400; color: var(--muted); white-space: nowrap; }
@@ -561,6 +562,7 @@ td.num { font-variant-numeric: tabular-nums; }
     border-left: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
   }
   /* Each row its own grid here: figures end at the same edge anyway, and the largest needn't squeeze every row's slip. */
+  .overview-rows, .overview-rows > li { display: block; }
   .overview-row { grid-template-columns: minmax(0, 1fr) auto 12px; column-gap: 16px; padding: 12px 16px; }
   .o-name, .o-slip { grid-column: 1; }
   .o-ev { grid-column: 2; grid-row: 1; }
