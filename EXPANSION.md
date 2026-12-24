@@ -104,6 +104,11 @@ Payout models are defined in §5.
   its `options` (the market has none), was `line_discount` (over 0.5 yards at 1.78) or `over_boost` (same line, over
   raised to 2.00), so a promo can change the multiplier rather than the line. The ordinary twin has empty `metadata`.
   A `line_discount` lists an under 0.5 too: only its over is the promo.
+  Seen again on 2026-12-23: NBA had two `over_boost`s, 2.05 and 2.00 against 1.74 and 1.81, one of them a point higher than
+  its twin, and their unders paid 1.70 and 1.74. So the under is no promo there either.
+- **Promo terms** [official, 2026-12-23]: a profit boost is "a boost to the potential profit possible for the entry". What
+  a boost adds, and everything a bonus entry wins, is paid as play-through credit, to be used within 30 days. No page gives
+  a formula, a cap, a Flex rule or a rule on combining promos: those are in each offer.
 - **Payout: partly settled.** Slips from the user's app on 2026-12-23. A and C use the feed's multipliers, the rest the
   app's. The app sometimes cuts and sometimes rounds the last digit.
 

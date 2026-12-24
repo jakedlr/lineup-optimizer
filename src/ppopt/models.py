@@ -76,7 +76,7 @@ class BookMarket:
 
 @dataclass(frozen=True)
 class PromoLeg:
-    """A manually entered promo pick (--promoLeg)."""
+    """A promo pick, from a platform's feed or entered by hand (--promoLeg)."""
 
     sport: str
     teams: frozenset[str]
@@ -85,6 +85,8 @@ class PromoLeg:
     line: float
     side: str
     promo_type: str = "manual"
+    platform: str = "prizepicks"
+    multiplier: float | None = None  # its pick multiplier; None: what a usual pick on its platform pays
 
 
 @dataclass(frozen=True)

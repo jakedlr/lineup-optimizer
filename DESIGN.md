@@ -49,7 +49,7 @@ Three payout models (`payouts.py`), chosen per platform in `platforms.json`; ver
 - `--stake` (default $10). EV reported in $ and % of stake.
 - Cash entry: `EV = stake × (Σ P(k)·m_k − 1)`.
 
-## Promotions (all mutually exclusive — at most one per run)
+## Promos (all mutually exclusive — at most one per platform per run)
 
 | Flag | Effect |
 |---|---|
@@ -59,7 +59,20 @@ Three payout models (`payouts.py`), chosen per platform in `platforms.json`; ver
 
 Feed promos (`is_promo` with `flash_sale_line_score`, e.g. `discount_name: taco`) are picked up automatically as promo legs at the discounted line, on by default; `--no-promos` disables them, and they are ignored (with a warning) under `--bonus`/`--boost`.
 
-Combining more than one of these flags is an error.
+Combining more than one of these flags is an error, and so is a flag with more than one platform. The web app sends a promo per
+platform (`promos: {id: promo}`), never saved.
+
+**Where picks have multipliers**, a boost or bonus changes what each outcome is worth, so a slip's EV goes through its
+outcomes (256 at most) instead of through the average payout: a payout `x` (capped, times the payout factor) is worth
+`1 + X·(x − 1)` when above 1 under a boost, and `max(x − 1, 0)` on a bonus entry. The boost comes after the cap.
+
+**Rules** sit in `platforms.json`, per platform and kind: `confirmed`, `assumed` (what it's priced as until confirmed) and
+`credit` (which winnings are paid as credit; counted at face value). The page and the CLI say so beside the result.
+
+**Sleeper's feed promos** come from `/lines/promos`: `line_discount` is a *free pick* and `over_boost` a *boosted pick*, both on
+the over only and at the multiplier listed; another kind is left out. A slip with a promo pick gets no size bonus: its
+weights are scaled down to add up to 1. That was seen on one Max and Flex with a free pick, and is assumed for the rest.
+A board whose promos can't be fetched is priced without them, with a warning.
 
 ### Promo legs
 
@@ -67,7 +80,8 @@ Combining more than one of these flags is an error.
 ./getOdds --promoLeg "NFL" "CHI vs NE" "Caleb Williams" "Over 215.5 Pass Yards"
 ```
 
-- `--promo-leg` is an alias. `PICK` is `Over|Under <line> <stat>` using the stat mapping.
+- `--promo-leg` is an alias. `PICK` is `Over|Under <line> <stat> [@<multiplier>]` using the stat mapping. Left out, the multiplier is
+  a usual pick's; PrizePicks takes none.
 - `GAME` matched to book events by team abbreviations, order-insensitive; `vs`, `@`, `-` accepted.
 - No matching event or no two-sided book odds → hard error (never silently dropped).
 - Discounted lines rarely match a book line, so promo legs are the one exception to exact matching:
@@ -92,6 +106,9 @@ Combining more than one of these flags is an error.
 On a base table's Flex, a miss still pays by the hits' multipliers, so ranking by `p × m` isn't enough. With a slip's
 other legs fixed, a leg brings it `hit × p·m + miss × (1 − p)`, so from several starts each leg is swapped for the best
 there is until nothing improves. Tests hold it to brute force on 9 games, long shots included.
+
+The same search runs for a boost or a bonus entry wherever picks have multipliers. Those count a slip's profit, so of two
+legs with the same `p × m` the longer shot is better.
 
 Everywhere else, slip EV is symmetric and non-decreasing in every leg's `p × m`, so the optimal N-leg slip is the
 top N of the per-game best legs by it. (When Sleeper's payout cap bites, the EV shown is right but another slip could

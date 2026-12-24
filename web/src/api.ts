@@ -53,8 +53,10 @@ export interface PlatformReport {
   payout_factor?: number | null
   /** The board it was priced from (null when it failed, or in a report from before boards were recorded). */
   board: BoardInfo | null
-  /** The promo it was priced with, in words: "bonus", "boost 1.4x". */
+  /** The promo it was priced with, in words: "bonus", "boost 1.4x", "promo leg". */
   promo: string | null
+  /** What to know of the promo's rule: not confirmed, or paid as credit; "" when nothing, missing in an older report. */
+  promo_note?: string
   /** Leagues of the run this platform isn't read for, and why. */
   left_out: Record<string, string>
   /** The slip edges are against: `break_even` is what a pick must be worth, so a leg's own is that over its multiplier (on
@@ -97,6 +99,10 @@ export interface PlatformOption {
   slip_names: Record<string, string>
   /** Whether a run can price promos on it. */
   promos: boolean
+  /** By kind of promo (bonus, boost, legs): what to say beside it, where its rule isn't confirmed or it pays credit. */
+  promo_notes: Partial<Record<'bonus' | 'boost' | 'legs', string>>
+  /** An example of the promo lines its board carries: "tacos"; null where they aren't read. */
+  feed_promos: string | null
   /** The slips it offers, as a reference for edges: "power3", "flex5". */
   ref_slips: string[]
   /** The app's own feed, for saving a board by hand when the fetch fails; null where that can't be done. */
@@ -117,10 +123,13 @@ export interface BoardLine {
   player: string
   stat_label: string
   line: number
+  /** What each side pays, on a platform whose picks have multipliers. */
+  multipliers?: Partial<Record<Side, number>>
 }
 
-export interface PromoLeg extends BoardLine {
+export interface PromoLeg extends Omit<BoardLine, 'multipliers'> {
   side: Side
+  multiplier?: number
 }
 
 /** One platform's promo for a run: at most one kind. */

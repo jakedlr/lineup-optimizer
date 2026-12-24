@@ -10,6 +10,7 @@ from .http import FetchError, Http, in_window, parse_time
 
 _QUERY = "projections?per_page=1000&single_stat=true&game_mode=pickem"
 URL = f"https://partner-api.prizepicks.com/{_QUERY}"  # the partner feed: the whole board, plain HTTP
+FEED_PROMOS = "tacos"  # what its feed's promo lines are, e.g.
 APP_URL = f"https://api.prizepicks.com/{_QUERY}"  # the app's feed, behind DataDome: only a logged-in browser gets it
 
 FEED = "PrizePicks' partner feed"

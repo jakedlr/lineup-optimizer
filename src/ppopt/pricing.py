@@ -129,6 +129,7 @@ def price_promo(
         return _leg(
             promo.sport, promo.teams, promo.player, promo.stat, promo.line, book_over,
             side=side, promo=True, modelled=modelled, promo_type=promo.promo_type,
+            platform=promo.platform, multiplier=promo.multiplier or 1.0,
         )
 
     return _price_under(method, price, (promo.side,))

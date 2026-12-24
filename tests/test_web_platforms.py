@@ -14,6 +14,7 @@ from tests.test_run_platforms import entry, sleeper_markets, sleeper_payload, un
 from tests.test_web import NDJSON, feed, feed_down, saved_board, stream, upload
 
 BOTH = {"platforms": ["prizepicks", "sleeper"]}
+EVERY = {"platforms": ["prizepicks", "sleeper", "underdog"]}
 
 
 def app(tmp_path, collect=None, root=ROOT, **feeds):
@@ -35,6 +36,9 @@ def test_one_run_prices_both_platforms_and_asks_for_odds_once(tmp_path):
     assert len(asked) == 1
     assert entry(report, "sleeper")["board"]["source"] == "fetched"
 
+
+LEG = {"sport": "NFL", "matchup": "CHI vs NE", "player": "Caleb Williams", "stat_label": "Pass Yards", "side": "over",
+       "line": 215.5}
 
 @pytest.mark.parametrize("down, up", [("sleeper", "prizepicks"), ("prizepicks", "sleeper")])
 def test_either_platform_can_fail_alone(tmp_path, down, up):
@@ -82,13 +86,19 @@ def test_sleepers_board_cannot_be_uploaded_and_unknown_platforms_are_404(tmp_pat
 def test_the_page_is_told_which_platforms_there_are(tmp_path):
     platforms = app(tmp_path).get("/api/options").json()["platforms"]
     assert [(p["id"], p["name"], p["slip_names"]["power"], p["promos"]) for p in platforms] == [
-        ("prizepicks", "PrizePicks", "Power", True), ("sleeper", "Sleeper", "Max", False),
-        ("underdog", "Underdog", "Standard", False)]
+        ("prizepicks", "PrizePicks", "Power", True), ("sleeper", "Sleeper", "Max", True),
+        ("underdog", "Underdog", "Standard", True)]
+    notes = {p["id"]: p["promo_notes"] for p in platforms}
+    assert notes["prizepicks"] == {}
+    assert set(notes["sleeper"]) == set(notes["underdog"]) == {"bonus", "boost", "legs"}
+    assert all("Rule not confirmed" in note for p in ("sleeper", "underdog") for note in notes[p].values())
+    assert "Paid as credit" in notes["sleeper"]["boost"]
+    assert [p["feed_promos"] for p in platforms] == ["tacos", "free picks", None]
 
 
 @pytest.mark.parametrize("body, problem", [
-    ({**BOTH, "promos": {"sleeper": {"bonus": True}}}, "promos aren't priced on Sleeper yet"),
     ({"platforms": ["sleeper"], "promos": {"prizepicks": {"boost": 1.5}}}, "isn't in the run"),
+    ({**BOTH, "promos": {"prizepicks": {"promo_legs": [{**LEG, "multiplier": 1.5}]}}}, "PrizePicks picks have no multiplier"),
 ])
 def test_a_promo_that_cannot_apply_is_refused(tmp_path, body, problem):
     r = app(tmp_path).post("/api/run", json=body)
@@ -101,6 +111,46 @@ def test_a_promo_applies_to_its_own_platform_only(tmp_path):
     boosted = client.post("/api/run", json={**BOTH, "promos": {"prizepicks": {"boost": 1.5}}}).json()
     assert pp(boosted)["promo"] == "boost 1.5x" and pp(boosted)["slips"] != pp(plain)["slips"]
     assert entry(boosted, "sleeper")["slips"] == entry(plain, "sleeper")["slips"]
+
+
+def test_each_platform_takes_its_own_promo_in_one_run(tmp_path):
+    client = app(tmp_path)
+    plain = client.post("/api/run", json=EVERY).json()
+    report = client.post("/api/run", json={**EVERY, "promos": {"sleeper": {"boost": 1.25}, "underdog": {"bonus": True}}}).json()
+    assert [entry(report, p)["promo"] for p in ("prizepicks", "sleeper", "underdog")] == [None, "boost 1.25x", "bonus"]
+    assert (pp(report)["legs"], pp(report)["slips"]) == (pp(plain)["legs"], pp(plain)["slips"])
+    [boosted], [usual] = entry(report, "sleeper")["slips"], entry(plain, "sleeper")["slips"]
+    assert boosted["ev"] > usual["ev"]
+    assert {s["type"] for s in entry(report, "underdog")["slips"]} == {"power"}
+    assert "Rule not confirmed" in entry(report, "sleeper")["promo_note"]
+    assert pp(report)["promo_note"] == ""
+
+
+def test_two_promos_on_one_platform_are_refused(tmp_path):
+    body = {**EVERY, "promos": {"sleeper": {"bonus": True, "boost": 1.25}, "underdog": {"bonus": True}}}
+    assert app(tmp_path).post("/api/run", json=body).status_code == 422
+
+
+def test_promos_are_not_saved_with_the_run_settings(tmp_path):
+    client = app(tmp_path)
+    client.post("/api/run", json={**EVERY, "promos": {"sleeper": {"boost": 1.25}}})
+    assert "promos" not in client.get("/api/settings").json()
+    saved = client.get("/api/options").json()["defaults"]
+    assert client.put("/api/settings", json={**saved, "promos": {"sleeper": {"boost": 1.25}}}).status_code == 422
+
+
+def test_a_promo_leg_on_sleeper_pays_its_own_multiplier(tmp_path):
+    client = app(tmp_path)
+    client.post("/api/boards/sleeper/fetch")
+    [line] = [l for l in client.get("/api/boards/sleeper/lines").json() if l["player"] == "Dee Troit"]
+    assert line.pop("multipliers") == {"over": 2.30, "under": 1.63}
+    leg = {**line, "side": "over", "line": 0.5, "multiplier": 1.78}
+    report = client.post("/api/run", json={"platforms": ["sleeper"], "promos": {"sleeper": {"promo_legs": [leg]}}}).json()
+    [priced] = [l for l in entry(report, "sleeper")["legs"] if l["promo_type"]]
+    assert (priced["player"], priced["line"], priced["multiplier"]) == ("Dee Troit", 0.5, 1.78)
+    assert priced["prob"] > 0.9 and entry(report, "sleeper")["promo"] == "promo leg"
+    client.post("/api/boards/prizepicks/fetch")
+    assert all("multipliers" not in l for l in client.get("/api/boards/prizepicks/lines").json())
 
 
 # --- auto runs ----------------------------------------------------------------------------------

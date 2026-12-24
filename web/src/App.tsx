@@ -285,8 +285,11 @@ function App() {
 
   useEffect(() => () => watching.current?.abort(), []) // leaving stops watching; the run goes on
 
-  // The platforms whose promo-leg picker needs a board before a run: every run fetches its own otherwise.
-  const picking = settings && options?.platforms.filter((p) => p.promos && settings.platforms.includes(p.id)).map((p) => p.id).join()
+  // The platforms whose promo-leg picker needs a board before a run: every run fetches its own otherwise. PrizePicks' is
+  // ready from the start; the others' feeds run to megabytes, so they're asked only once promo legs are wanted.
+  const picking = settings && options?.platforms
+    .filter((p) => p.promos && settings.platforms.includes(p.id) && (p.id === 'prizepicks' || promos[p.id]?.kind === 'legs'))
+    .map((p) => p.id).join()
   useEffect(() => {
     if (picking === undefined || picking === null) return
     // StrictMode mounts twice in dev: results from the discarded mount are dropped, so only the kept one fetches a
@@ -526,6 +529,7 @@ function App() {
                   the payout it shows.
                 </p>
               )}
+              {open.entry?.promo_note && <p className="muted small">{open.entry.promo_note}</p>}
               {Object.entries(open.entry?.left_out ?? {}).map(([league, why]) => (
                 <p key={league} className="muted small">
                   {league} left out: {why}.
@@ -535,7 +539,7 @@ function App() {
             {openOption?.promos && (
               <PromoPanel
                 key={open.id}
-                platform={open.id}
+                platform={openOption}
                 promotion={promos[open.id] ?? NO_PROMOTION}
                 onChange={(p) => setPromos((all) => ({ ...all, [open.id]: p }))}
                 sports={settings.sports}

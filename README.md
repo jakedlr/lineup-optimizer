@@ -44,9 +44,11 @@ screen.
 1. **Pick your settings** in **Run settings**: platforms, leagues and stake, and under *Advanced* hours ahead, the devig
    method (worst case of the four by default), which slip the edge is measured against, and how many legs to
    list. *Fresh odds*, beside Run, skips the 1-minute odds cache for one run.
-2. **Choose a promo** in PrizePicks' **Promos**, if you have one: a bonus (free) entry, a payout boost, or promo legs picked
-   from the board (search a player, choose the stat, set Over/Under and the discounted line). Promo
-   lines already in the feed, such as tacos, are included unless you untick them.
+2. **Choose a promo**, if you have one, in the **Promos** of the platform it's for: a bonus (free) entry, a payout boost, or
+   promo legs picked from the board (search a player, choose the stat, set Over/Under, the discounted line and, where picks
+   have multipliers, what it pays). Each platform holds its own, so a Sleeper boost and an Underdog bonus entry can go in
+   one run. Promo lines already in a feed, such as PrizePicks' tacos and Sleeper's free picks, are included unless you
+   untick them.
 3. **Run.** A progress bar under Run shows the boards being fetched and the requests to the sportsbooks as they go
    (usually under a minute, instant when the odds are cached). The odds are asked for once, however many platforms.
 4. **Read the overview.** Each platform has a row with its best slip and that slip's EV, best first. One that
@@ -58,7 +60,7 @@ screen.
 
 **Boards fetch themselves.** Every run fetches each platform's board first (or reuses one fetched in the last
 minute), and opening the page fetches PrizePicks' if there's none yet or it's over 30 minutes old, for picking promo
-legs. If a fetch fails, a run you start uses that platform's last saved board and says so; an auto run leaves the platform out. For PrizePicks, *Board fetch
+legs (another platform's is fetched once you choose *Promo legs* there). If a fetch fails, a run you start uses that platform's last saved board and says so; an auto run leaves the platform out. For PrizePicks, *Board fetch
 failing? Upload one instead* lets you drop in one saved from your browser (below).
 
 The slip type and size filters and the number of legs change the view without running again.
@@ -102,8 +104,9 @@ Under −113), and those prices reveal how likely each outcome is. This tool use
    (Power and Flex; Sleeper calls Power *Max*, Underdog *Standard*) for every size, using **at most one pick per game** so that picks don't influence
    each other.
 
-On PrizePicks, promos are supported too: free/bonus entries, payout boosts, and discounted "promo" lines
-such as tacos.
+Promos are supported too, one per platform: free/bonus entries, payout boosts, and discounted "promo" lines
+such as tacos and free picks. Where a platform's exact rule hasn't been checked, the result says *Rule not confirmed* and what
+was assumed.
 
 ## Getting the PrizePicks board
 
@@ -210,14 +213,15 @@ and how to save the board from your browser instead; then pass it with
 | `--devig METHOD` | `worst` | How the vig is removed: `worst` prices each leg under all four methods and keeps its lowest win probability; or one of `multiplicative`, `additive`, `power`, `shin` |
 | `--payouts PATH` | `payouts.json` | Use a different PrizePicks payout table |
 
-**Promotions.** Only one kind can be used per run, and combining them is an error.
+**Promos.** Only one kind can be used per run, combining them is an error, and the run must price one platform
+(`--platform sleeper --boost 1.25`).
 
 | Option | Meaning |
 |---|---|
 | `--bonus` | Free/bonus entry: your stake isn't returned, so a win pays only the profit. Power lineups only (see below) |
 | `--boost X` | Lineup payout boost, e.g. `--boost 1.4` turns a 6x payout into 8x |
-| `--promoLeg SPORT GAME PLAYER PICK` | Add a promo pick by hand, e.g. one only shown in the mobile app. Repeatable; `--promo-leg` also works |
-| `--no-promos` | Ignore promo lines that appear in the PrizePicks feed (e.g. tacos) |
+| `--promoLeg SPORT GAME PLAYER PICK` | Add a promo pick by hand, e.g. one only shown in the mobile app. Repeatable; `--promo-leg` also works. On Sleeper and Underdog, end the pick with what it pays, `"Over 0.5 Points @1.78"`; left out, a usual pick's (1.78x and 1x) |
+| `--no-promos` | Ignore promo lines that appear in the platforms' feeds (tacos, free picks) |
 
 **Output**
 
@@ -296,13 +300,19 @@ These are deliberate choices, not oversights:
   exact line. Disagreement is shown, but a pick is never dropped for it.
 - **Bonus entries are Power-only.** PrizePicks pays Flex lineups on bonus entries with a
   different, undocumented structure that's believed to be worse for the player, so Flex is
-  not considered with `--bonus`.
+  not considered with `--bonus`. What Sleeper and Underdog do isn't known, so the same goes there.
 - **Boosts multiply the profit.** A boost of X turns payout `m` into `1 + X × (m − 1)`.
   On Flex lineups, only levels paying more than 1x are boosted.
+- **A platform's promo rules may be assumptions.** Sleeper's and Underdog's haven't been checked against a slip, bar one
+  Sleeper free pick, which got no size bonus. They're priced as above and marked *Rule not confirmed*. Sleeper's terms say
+  that what a boost adds, and everything a bonus entry wins, is paid as credit to be played once; EV counts it at face
+  value. A run doesn't check an offer's own limits (number of picks, one sport, least payout, largest stake).
+- **Sleeper's feed promos count on the over only**, at the multiplier shown: a *free pick* (a line of 0.5) or a *boosted pick*
+  (a higher multiplier). Underdog's promo lines are listed as unpriced: none has been seen to learn from.
 - **One promotion per lineup.** PrizePicks allows one, so `--bonus`, `--boost` and `--promoLeg`
   can't be combined. Feed promos are switched off when `--bonus` or `--boost` is used, and a
   lineup holds at most one promo pick.
-- **Feed promos are on by default.** Taco and other promo lines in the PrizePicks feed are used
+- **Feed promos are on by default.** Taco and other promo lines in a platform's feed are used
   at their discounted line unless you pass `--no-promos`.
 - **Promo lines are estimated.** A discounted line (e.g. 215.5 when the books say 246.5) has no
   matching book price, so its probability is estimated from the book's main line using a
@@ -319,7 +329,7 @@ there are ignored by git.
 
 | File | What it holds | When to edit |
 |---|---|---|
-| `platforms.json` | The platforms the engine knows, and the payout model and table each uses | When a platform renames its slips, or after rechecking its payouts |
+| `platforms.json` | The platforms the engine knows, the payout model and table each uses, and its promo rules | When a platform renames its slips, or after checking its payouts or a promo's rule (`"confirmed": true`) |
 | `sleeper_payouts.json` | What Sleeper pays by size over its pick multipliers, and its payout caps | When Sleeper changes payouts |
 | `underdog_payouts.json` | What Underdog shows by size and hits, and `payout_factor`, the share of it EV counts on | After winning entries settle: divide what they paid by what they showed. Or when Underdog changes payouts |
 | `payouts.json` | PrizePicks' Power/Flex multipliers by lineup size and number of hits | When PrizePicks changes payouts. Check against the app periodically |

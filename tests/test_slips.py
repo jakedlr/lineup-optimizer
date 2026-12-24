@@ -2,12 +2,13 @@ import itertools
 import math
 import random
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from ppopt.models import Leg
-from ppopt.payouts import FixedTable, PerPick, load_base_table
+from ppopt.payouts import FixedTable, PerPick, load_base_table, load_per_pick
 from ppopt.slips import best_slips
 from ppopt.slips import best_slip as best_slip_under
 
@@ -173,6 +174,7 @@ def test_a_per_pick_slip_matches_brute_force_on_nine_games(seed, slip_type, size
 
 
 UNDERDOG = load_base_table(Path(__file__).resolve().parents[1] / "underdog_payouts.json")
+REAL_SLEEPER = load_per_pick(Path(__file__).resolve().parents[1] / "sleeper_payouts.json")
 
 
 def _underdog_board(rng, games, per_game, least=0.3):
@@ -209,3 +211,40 @@ def test_every_size_of_a_big_board_is_built_quickly():
     started = time.perf_counter()
     slips = best_slips(legs, UNDERDOG, 1)
     assert len(slips) == 13 and time.perf_counter() - started < 3
+
+
+@pytest.mark.parametrize("seed", range(3))
+@pytest.mark.parametrize("promo", [{"bonus": True}, {"boost": 1.25}, {"boost": 3.0}], ids=["bonus", "25% boost", "3x boost"])
+@pytest.mark.parametrize("platform, slip_type, size", [
+    ("sleeper", "power", 3), ("sleeper", "flex", 4), ("underdog", "power", 3), ("underdog", "flex", 4)])
+def test_the_best_slip_under_a_promo_matches_brute_force(seed, promo, platform, slip_type, size):
+    model, scale = (REAL_SLEEPER, 1.78) if platform == "sleeper" else (UNDERDOG, 1.0)
+    legs = [paying(l.game_id, l.prob, l.multiplier * scale, l.player)
+            for l in _underdog_board(random.Random(seed), 7, 3, least=0.15)]
+    by_game = {}
+    for l in legs:
+        by_game.setdefault(l.game_id, []).append(l)
+    best = max(model.ev([(l.prob, l.multiplier) for l in chosen], slip_type, 1, **promo)[1]
+               for games in itertools.combinations(by_game.values(), size) for chosen in itertools.product(*games))
+    assert best_slip_under(legs, model, slip_type, size, 1, **promo).ev_pct == pytest.approx(best)
+
+
+@pytest.mark.parametrize("platform", ["sleeper", "underdog"])
+def test_a_flex_around_a_promo_pick_matches_brute_force(platform):
+    model, scale = (REAL_SLEEPER, 1.78) if platform == "sleeper" else (UNDERDOG, 1.0)
+    legs = [paying(l.game_id, l.prob, l.multiplier * scale, l.player)
+            for l in _underdog_board(random.Random(3), 7, 3, least=0.15)]
+    free = replace(paying("g0", 0.97, scale, "free"), promo=True)
+    others = [l for l in legs if l.game_id != "g0"]
+    best = max(model.ev([(l.prob, l.multiplier) for l in (free, *chosen)], "flex", 1, promo_pick=True)[1]
+               for chosen in itertools.combinations(others, 3) if len({l.game_id for l in chosen}) == 3)
+    slip = best_slip_under([*legs, free], model, "flex", 4, 1)
+    assert slip.legs[0].promo and slip.ev_pct == pytest.approx(best)
+
+
+def test_a_big_board_under_a_boost_is_built_quickly():
+    legs = [paying(l.game_id, l.prob, l.multiplier * 1.78, l.player) for l in _underdog_board(random.Random(1), 14, 60, 0.1)]
+    started = time.perf_counter()
+    best_slips(legs, REAL_SLEEPER, 1, boost=1.25)
+    best_slips(legs, UNDERDOG, 1, boost=1.25)
+    assert time.perf_counter() - started < 8

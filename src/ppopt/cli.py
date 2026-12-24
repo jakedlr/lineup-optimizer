@@ -9,7 +9,7 @@ import sys
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -97,8 +97,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     excl.add_argument("--boost", type=_boost, help="lineup payout boost, e.g. 1.4")
     excl.add_argument("--promoLeg", "--promo-leg", dest="promo_legs", nargs=4, action="append", default=[],
                       metavar=("SPORT", "GAME", "PLAYER", "PICK"),
-                      help='promo leg, e.g. NFL "CHI vs NE" "Caleb Williams" "Over 215.5 Pass Yards" (repeatable)')
-    promo.add_argument("--no-promos", action="store_true", help="ignore promo lines found in the PrizePicks feed")
+                      help='promo leg, e.g. NFL "CHI vs NE" "Caleb Williams" "Over 215.5 Pass Yards" (repeatable). Where picks have '
+                           "multipliers, end the pick with it: \"Over 0.5 Points @1.78\"; left out, a usual pick's")
+    promo.add_argument("--no-promos", action="store_true", help="ignore promo lines found in the platforms' feeds")
+    p.set_defaults(promos=None)  # a promo per platform, as the web app gives them
 
     out = p.add_argument_group("output")
     out.add_argument("--type", choices=["power", "flex"], help="only show this slip type (power is Max on Sleeper)")
@@ -140,12 +142,31 @@ def platforms_for(args, root: Path) -> list[Platform]:
 
 
 def _args_for(args, platform: Platform):
-    """The run's settings as they apply to one platform: a promo only where promos can be priced."""
-    if platform.promos:
-        return args
+    """The run's settings as they apply to one platform, with its own promo. `args.promos` holds one per platform
+    ({id: {"bonus", "boost", "promo_legs", "no_promos"}}, each optional); without it the promo flags are the promo of
+    the one platform named. Feed promos are on unless switched off."""
     own = copy.copy(args)
-    own.bonus, own.boost, own.promo_legs, own.no_promos = False, None, [], True
+    if args.promos is not None:
+        promo = args.promos.get(platform.id, {})
+        own.bonus, own.boost = promo.get("bonus", False), promo.get("boost")
+        own.promo_legs, own.no_promos = promo.get("promo_legs", []), promo.get("no_promos", False)
+    if not platform.promos:
+        own.bonus, own.boost, own.promo_legs, own.no_promos = False, None, [], True
     return own
+
+
+def _promo_legs(own, platform: Platform, cfg: Config) -> list:
+    """The promo legs entered by hand for a platform. Raises UserError for one that can't be read."""
+    legs = []
+    for values in own.promo_legs:
+        try:
+            leg = parse_promo_leg(values, cfg, platform.id)
+        except ValueError as e:
+            raise UserError(f"promo leg: {e}") from e
+        if leg.multiplier is not None and platform.payout_model == "fixed_table":
+            raise UserError(f"promo leg {leg.player}: {platform.name} picks have no multiplier")
+        legs.append(leg)
+    return legs
 
 
 def _leg_dict(leg, cfg: Config) -> dict:
@@ -172,7 +193,7 @@ def _entry(platform: Platform, status: str, reason: str = "", **found) -> dict:
     `reason`; every field is there whatever the status. `estimated`: the platform guarantees no payout, so EV counts
     `payout_factor` of what it shows."""
     return {"id": platform.id, "name": platform.name, "status": status, "reason": reason, "estimated": False, "payout_factor": None,
-            "board": None, "promo": None, "left_out": {}, "ref_slip": None, "legs": [], "slips": [], "unmatched": {},
+            "board": None, "promo": None, "promo_note": "", "left_out": {}, "ref_slip": None, "legs": [], "slips": [], "unmatched": {},
             "unmatched_lines": [], "warnings": [], **found}
 
 
@@ -195,10 +216,7 @@ def run(args: argparse.Namespace, root: Path, payload: dict, markets: list, now:
     elif args.no_promos:
         feed_promos = []
 
-    try:
-        manual = [parse_promo_leg(values, cfg) for values in args.promo_legs]
-    except ValueError as e:
-        raise UserError(f"promo leg: {e}") from e
+    manual = [replace(leg, multiplier=leg.multiplier or model.EVEN) for leg in _promo_legs(args, platform, cfg)]
 
     legs, unmatched = price_lines(lines, markets, cfg, args.devig)
     for promo in manual:
@@ -223,7 +241,7 @@ def run(args: argparse.Namespace, root: Path, payload: dict, markets: list, now:
         )
     ref_be = model.break_even(ref_type, ref_size, args.boost)
 
-    legs.sort(key=lambda l: model.leg_value(ref_type, ref_size, l.prob, l.multiplier), reverse=True)
+    legs.sort(key=lambda l: model.leg_value(ref_type, ref_size, l.prob, l.multiplier, args.boost), reverse=True)
 
     seen_games, leg_rows = set(), []
     for leg in legs:
@@ -239,15 +257,17 @@ def run(args: argparse.Namespace, root: Path, payload: dict, markets: list, now:
     )
 
     for s in slips:
-        if cap := model.cap(s.slip_type, [l.multiplier for l in s.legs]):
+        if cap := model.cap(s.slip_type, [l.multiplier for l in s.legs], any(l.promo for l in s.legs)):
             warnings.append(f"{platform.slip_name(s.slip_type)} {s.size} pays at most {cap:g}x the stake, "
                             "which its EV counts")
 
+    kind = "bonus" if args.bonus else "boost" if args.boost else "legs" if any(l.promo for l in legs) else None
     return _entry(
         platform, "ok" if legs else "nothing_priced",
         "" if legs else f"none of its {len(lines)} lines matched a sportsbook line",
         estimated=model.payout_factor is not None, payout_factor=model.payout_factor,
-        promo="bonus" if args.bonus else f"boost {args.boost}x" if args.boost else None,
+        promo="bonus" if args.bonus else f"boost {args.boost}x" if args.boost else "promo leg" if manual else None,
+        promo_note=platform.promo_note(kind) if kind else "",
         ref_slip={"type": ref_type, "name": platform.slip_name(ref_type), "size": ref_size, "break_even": ref_be},
         legs=leg_rows,
         slips=[
@@ -349,10 +369,7 @@ def report_for(args, root: Path, boards: dict[str, Board], http: Http, now: date
     collect = collect or collect_markets
     cfg = Config.load(root)
     platforms = platforms_for(args, root)
-    try:
-        manual = [parse_promo_leg(v, cfg) for v in args.promo_legs]
-    except ValueError as e:
-        raise UserError(f"promo leg: {e}") from e
+    manual = {p.id: _promo_legs(_args_for(args, p), p, cfg) for p in platforms}
 
     entries: dict[str, dict] = {}  # platforms already settled: failed, or nothing to price
     parsed: dict[str, tuple] = {}
@@ -372,15 +389,14 @@ def report_for(args, root: Path, boards: dict[str, Board], http: Http, now: date
             continue
         # Feed promos are dropped under these, so their games aren't worth fetching for.
         used_promos = [] if (own.no_promos or own.bonus or own.boost) else promos
-        own_manual = manual if own.promo_legs else []
-        if not lines and not used_promos and not own_manual:
+        if not lines and not used_promos and not manual[platform.id]:
             entries[platform.id] = _entry(platform, "nothing_priced", _nothing_to_price(platform, args))
             continue
         parsed[platform.id] = (lines, promos)
         if lines and not any(cfg.stats.get(s, {}).get(platform.id) for s in {l.sport for l in lines}):
             board.warnings.append(f"stats.json has no {platform.name} stats for these leagues; a copy in config/ may be "
                                   "from an older version")
-        for game, stats in board_needs([*lines, *used_promos, *own_manual]).items():
+        for game, stats in board_needs([*lines, *used_promos, *manual[platform.id]]).items():
             needs.setdefault(game, set()).update(stats)
     if not parsed:
         raise UserError(_reasons(entries[p.id] for p in platforms))
@@ -415,8 +431,10 @@ def report_for(args, root: Path, boards: dict[str, Board], http: Http, now: date
         entry = entries[platform.id]
         entry["board"] = board.info
         missing = (board.payload or {}).get("missing") or {}  # leagues its fetch had to leave out
-        entry["warnings"] = [*board.warnings, *(f"{platform.name}'s {s} lines couldn't be fetched ({why})"
-                                                for s, why in missing.items() if s in args.sports), *entry["warnings"]]
+        entry["warnings"] = [*board.warnings,
+                             *(f"{platform.name}'s {what if what == 'promos' else f'{what} lines'} couldn't be fetched ({why})"
+                               for what, why in missing.items() if what == "promos" or what in args.sports),
+                             *entry["warnings"]]
         entry["left_out"] = {s: why for s, why in platform.adapter.LEFT_OUT.items() if s in args.sports}
     if len(platforms) > 1 and all(e["status"] == "failed" for e in entries.values()):
         raise UserError(_reasons(entries[p.id] for p in platforms))
@@ -498,6 +516,8 @@ def _pick(row: dict) -> str:
 def _format_platform(entry: dict, top: int, verbose: bool) -> list[str]:
     out = ["", f"=== {entry['name'].upper()}" + (f" | {entry['promo']}" if entry["promo"] else "")
            + (" | estimated" if entry["estimated"] else "")]
+    if note := entry.get("promo_note"):
+        out.append(note)
     if entry["estimated"]:
         out.append(f"Estimated: {entry['name']} pays winners from a shared pool; EV counts "
                    f"{entry['payout_factor'] * 100:g}% of the payout it shows")

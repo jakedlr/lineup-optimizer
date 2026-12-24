@@ -3,7 +3,7 @@ import { expect, run, test } from './test.ts'
 // Promo legs are picked from the saved board; the page has one (fetched from the canned partner feed, or uploaded
 // by the fallback specs that ran first).
 test.beforeEach(async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#prizepicks')
   await expect(page.getByRole('region', { name: 'Board' }).getByText('11 lines')).toBeVisible()
 })
 

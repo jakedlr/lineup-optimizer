@@ -1,4 +1,6 @@
+import itertools
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -254,3 +256,51 @@ def test_a_payout_factor_typed_as_a_percentage_is_refused(tmp_path):
     (tmp_path / "mine.json").write_text(json.dumps({**json.loads(UNDERDOG.read_text()), "payout_factor": 95}))
     with pytest.raises(ValueError, match="0.95 means 95%"):
         load_base_table(tmp_path / "mine.json")
+
+
+# --- promos where picks pay their own multipliers ------------------------------------------------
+
+def _enumerated(model, picks, slip_type, turned):
+    """The average of `turned(payout)` over every outcome, told apart one by one."""
+    size, total = len(picks), 0.0
+    for hits in itertools.product((True, False), repeat=size):
+        won = [m for (_, m), hit in zip(picks, hits) if hit]
+        shown = model.payout(slip_type, size, won) if hasattr(model, "payout") else 0.95 * model.shown(slip_type, size, won)
+        total += math.prod(p if hit else 1 - p for (p, _), hit in zip(picks, hits)) * turned(shown)
+    return total
+
+
+@pytest.mark.parametrize("platform", ["sleeper", "underdog"])
+@pytest.mark.parametrize("slip_type, size", [("power", 2), ("power", 5), ("flex", 3), ("flex", 6)])
+def test_a_boost_raises_the_profit_and_a_bonus_entry_pays_the_profit_only(platform, slip_type, size):
+    model, scale = (sleeper(), 1.78) if platform == "sleeper" else (underdog(), 1.0)
+    picks = [(0.45 + 0.03 * i, scale * (1.12 - 0.04 * i)) for i in range(size)]
+    boosted = _enumerated(model, picks, slip_type, lambda x: 1 + 1.25 * (x - 1) if x > 1 else x) - 1
+    assert model.ev(picks, slip_type, 10, boost=1.25) == pytest.approx((10 * boosted, boosted))
+    free = _enumerated(model, picks, slip_type, lambda x: max(x - 1, 0))
+    assert model.ev(picks, slip_type, 10, bonus=True) == pytest.approx((10 * free, free))
+
+
+def test_a_boost_counts_the_payout_cap():
+    assert sleeper().ev([(1.0, 4.0)] * 6, "power", 1, boost=1.5)[1] == pytest.approx(1 + 1.5 * 999 - 1)
+
+
+def test_a_sleeper_slip_with_a_promo_pick_gets_no_size_bonus():
+    picks = [2.07, 1.98, 1.78]  # slip A in EXPANSION.md: its third pick was free
+    assert sleeper().payout("power", 3, picks, promo_pick=True) == pytest.approx(7.29, abs=0.01)
+    assert sleeper().payout("flex", 3, picks, promo_pick=True) == pytest.approx(3.77, abs=0.01)
+    certain = [(1.0, m) for m in picks]
+    assert sleeper().ev(certain, "power", 1, promo_pick=True)[1] < sleeper().ev(certain, "power", 1)[1]
+    assert sleeper().payout("flex", 8, [1.0] * 8, promo_pick=True) == pytest.approx(1)  # the entry, spread and no more
+
+
+@pytest.mark.parametrize("platform, multiplier", [("sleeper", 1.5), ("sleeper", 2.6), ("underdog", 0.85), ("underdog", 1.4)])
+@pytest.mark.parametrize("slip_type, size", [("power", 3), ("flex", 3), ("flex", 6)])
+def test_a_legs_break_even_under_a_boost_leaves_an_even_slip_even(platform, multiplier, slip_type, size):
+    model, usual = (sleeper(), 1.78) if platform == "sleeper" else (underdog(), 1.0)
+    even = model.break_even(slip_type, size, 1.25)
+    assert even < model.break_even(slip_type, size)
+    needed = model.leg_break_even(slip_type, size, multiplier, 1.25)
+    slip = [(even / usual, usual)] * (size - 1) + [(needed, multiplier)]
+    assert model.ev(slip, slip_type, 1, boost=1.25)[1] == pytest.approx(0, abs=1e-9)
+    assert model.leg_value(slip_type, size, needed, multiplier, 1.25) == pytest.approx(1)

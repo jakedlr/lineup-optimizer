@@ -25,6 +25,7 @@ test('with no feed and no board, the page says why and opens the upload fallback
 test('with no feed, a run uses the uploaded board and says why', async ({ page }) => {
   await page.goto('/')
   const panel = page.getByRole('region', { name: 'Board' })
+  await expect(panel.getByText(FAILED)).toBeVisible() // the page's own fetch is over: uploading is locked until then
   await page.getByLabel('Choose board file').setInputFiles(boardFile())
   await expect(panel.getByText('Uploaded just now')).toBeVisible()
   await expect(panel.getByText('11 lines')).toBeVisible()

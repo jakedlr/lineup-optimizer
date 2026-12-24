@@ -45,6 +45,7 @@ export const entry: PlatformReport = {
   estimated: false,
   board: { saved_at: '2026-11-14T11:58:00+00:00', projections: 11, source: 'fetched' },
   promo: null,
+  promo_note: '',
   left_out: {},
   ref_slip: { type: 'power', name: 'Power', size: 2, break_even: 0.5735 },
   legs: [maye, embiid],
@@ -138,10 +139,12 @@ export const options: Options = {
       name: 'PrizePicks',
       slip_names: { power: 'Power', flex: 'Flex' },
       promos: true,
+      promo_notes: {},
+      feed_promos: 'tacos',
       ref_slips: ['power2', 'power3', 'power4', 'power5', 'power6', 'flex2', 'flex3', 'flex4', 'flex5', 'flex6'],
       app_url: 'https://api.prizepicks.com/projections?per_page=1000&single_stat=true&game_mode=pickem',
     },
-    { id: 'sleeper', name: 'Sleeper', slip_names: { power: 'Max', flex: 'Flex' }, promos: false, ref_slips: ['power2', 'power3', 'power7', 'flex3', 'flex5'], app_url: null },
+    { id: 'sleeper', name: 'Sleeper', slip_names: { power: 'Max', flex: 'Flex' }, promos: true, promo_notes: { boost: 'Rule not confirmed: the boost is taken to raise the profit, not the stake.' }, feed_promos: 'free picks', ref_slips: ['power2', 'power3', 'power7', 'flex3', 'flex5'], app_url: null },
   ],
 }
 

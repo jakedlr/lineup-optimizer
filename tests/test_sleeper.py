@@ -227,3 +227,59 @@ def test_a_saved_board_reads_back_whole_and_anything_else_is_refused(tmp_path):
     for raw in (b"nope", b"[]", b'{"data": []}'):
         with pytest.raises(FetchError, match="not a Sleeper board"):
             sleeper.read_feed(raw)
+
+
+# --- promos -------------------------------------------------------------------------------------
+
+def _promo(kind="over_boost", over="2.05", under="1.70", value=24.5, **market):
+    """A promo as /lines/promos lists it, for John Collins' points (tests/fixtures/sleeper_promos.json has NFL's)."""
+    [base] = [m for m in load("lines") if (m["subject_id"], m["wager_type"]) == COLLINS_POINTS]
+    options = [{**o, "outcome_value": value, "payout_multiplier": {"over": over, "under": under}[o["outcome"]],
+                "line_type": "line_promotion", "metadata": {"promotion": "true", "promotion_type": kind}}
+               for o in base["options"]]
+    return {**base, "line_type": "line_promotion", "options": options, **market}
+
+
+COLLINS_POINTS = next((m["subject_id"], m["wager_type"]) for m in load("lines")
+                      if m["sport"] == "nba" and m["options"][0]["outcome_value"] == 16.5)
+
+
+def _with_promos(tmp_path, cfg, answer):
+    payload = board(tmp_path, Feed(**{"lines/promos": answer}))
+    return payload, sleeper.parse(payload, cfg, ["NBA", "NHL"], NOW, 24)[1]
+
+
+@pytest.mark.parametrize("kind, value, over, name", [("line_discount", 0.5, "1.78", "free pick"),
+                                                     ("over_boost", 16.5, "2.05", "boosted pick")])
+def test_a_promo_line_is_a_promo_leg_on_its_over_only(tmp_path, cfg, kind, value, over, name):
+    ordinary = next(m for m in load("lines") if m["sport"] == "nba")  # each promo is listed beside its ordinary twin
+    _, promos = _with_promos(tmp_path, cfg, (200, [_promo(kind, over=over, value=value), ordinary]))
+    [leg] = promos
+    assert (leg.player, leg.stat, leg.side, leg.line, leg.multiplier, leg.platform, leg.promo_type) == (
+        "John Collins", "points", "over", value, float(over), "sleeper", name)
+    assert leg.teams == frozenset({"DET", "ATL"})
+
+
+def test_promos_that_cannot_be_played_or_are_not_understood_are_left_out(tmp_path, cfg):
+    off = _promo()
+    off["options"][0]["status"] = "suspended"
+    answer = [off, _promo("mystery"), _promo(status="suspended"), _promo(game_id="nosuch"), _promo(over=None)]
+    assert _with_promos(tmp_path, cfg, (200, answer))[1] == []
+
+
+def test_only_the_leagues_read_have_their_promos_read(tmp_path, cfg):
+    nfl = json.loads((FIX / "sleeper_promos.json").read_text())
+    payload, promos = _with_promos(tmp_path, cfg, (200, nfl))
+    assert promos == [] and payload["promos"] == []
+
+
+@pytest.mark.parametrize("status", [403, 500])
+def test_a_board_without_its_promos_is_still_a_board(tmp_path, cfg, status):
+    payload, promos = _with_promos(tmp_path, cfg, (status, []))
+    assert payload["lines"] and promos == [] and str(status) in payload["missing"]["promos"]
+
+
+def test_a_board_saved_before_promos_were_read_still_works(tmp_path, cfg):
+    payload = board(tmp_path)
+    payload.pop("promos"), payload.pop("missing", None)
+    assert parsed(payload, cfg)

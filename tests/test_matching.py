@@ -86,10 +86,11 @@ def test_stat_model(cfg):
 @pytest.mark.parametrize(
     "text, expected",
     [
-        ("Over 215.5 Pass Yards", ("over", 215.5, "pass_yards")),
-        ("under 45.5 rush yards", ("under", 45.5, "rush_yards")),
-        ("More 4.5 Receptions", ("over", 4.5, "receptions")),
-        ("Less 0.5 Pass TDs", ("under", 0.5, "pass_tds")),
+        ("Over 215.5 Pass Yards", ("over", 215.5, "pass_yards", None)),
+        ("under 45.5 rush yards", ("under", 45.5, "rush_yards", None)),
+        ("More 4.5 Receptions", ("over", 4.5, "receptions", None)),
+        ("Less 0.5 Pass TDs", ("under", 0.5, "pass_tds", None)),
+        ("Over 0.5 Pass Yards @1.78", ("over", 0.5, "pass_yards", 1.78)),
     ],
 )
 def test_parse_pick(cfg, text, expected):
@@ -118,3 +119,11 @@ def test_parse_promo_leg(cfg):
 def test_parse_promo_leg_rejects_unknown_sport(cfg):
     with pytest.raises(ValueError, match="sport"):
         parse_promo_leg(["CURLING", "A vs B", "X", "Over 1.5 Stones"], cfg)
+
+
+def test_every_stat_a_platform_names_can_be_a_promo_leg(cfg):
+    for sport, spec in cfg.stats.items():
+        platforms = [names for key, names in spec.items() if key != "models"]
+        for stat in {s for names in platforms for s in names.values() if s}:
+            assert parse_pick(sport, f"Over 0.5 {cfg.stat_label(sport, stat)}", cfg)[2] == stat
+            assert cfg.stat_model(sport, stat)

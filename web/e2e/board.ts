@@ -76,6 +76,16 @@ export function underdogBoard(): Buffer {
   )
 }
 
+/** The Sleeper board with a promo from its feed: Tatum's points at 0.5, a free pick. */
+export function sleeperBoardWithFreePick(): Buffer {
+  const board = JSON.parse(sleeperBoard().toString())
+  const [points] = board.lines.filter((m: { subject_id: string }) => m.subject_id === '3')
+  const options = points.options.map((o: object) => ({
+    ...o, line_type: 'line_promotion', promotion_type: 'line_discount', outcome_value: 0.5, payout_multiplier: '1.78',
+  }))
+  return Buffer.from(JSON.stringify({ ...board, promos: [{ ...points, options }] }))
+}
+
 export const UNDERDOG_FEED = new URL('underdog.json', FEED_DIR)
 export const SLEEPER_FEED = new URL('sleeper.json', FEED_DIR)
 

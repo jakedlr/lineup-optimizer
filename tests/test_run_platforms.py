@@ -60,8 +60,9 @@ def sleeper_markets():
     ]
 
 
-def price(boards, argv=(), collect=None, now=NOW):
+def price(boards, argv=(), collect=None, now=NOW, promos=None):
     args = cli.parse_args(["--platform", "prizepicks", "--platform", "sleeper", *argv])
+    args.promos = promos
     return cli.report_for(args, ROOT, boards, http=None, now=now,
                           collect=collect or (lambda *a: ([*pp_markets(), *sleeper_markets()], [])))
 
@@ -213,7 +214,6 @@ def test_one_failing_platform_is_reported_beside_the_other(saved, capsys, monkey
 
 @pytest.mark.parametrize("argv, problem", [
     (["--platform", "prizepicks", "--platform", "sleeper", "--boost", "1.4"], "one platform"),
-    (["--platform", "sleeper", "--bonus"], "promos aren't priced on Sleeper yet"),
     (["--board", "sleeper=x.json"], "--platform sleeper"),
     (["--board", "nonsense"], "PLATFORM=PATH"),
     (["--platform", "nosuch"], "nosuch"),
@@ -227,11 +227,11 @@ def test_unusable_platform_options_say_what_is_wrong(argv, problem, capsys):
     assert problem in capsys.readouterr().err
 
 
-BAD_PROMO = ["--promoLeg", "NFL", "CHI vs NE", "Nobody Known", "Over 215.5 Pass Yards"]
+BAD_PROMO = {"prizepicks": {"promo_legs": [["NFL", "CHI vs NE", "Nobody Known", "Over 215.5 Pass Yards"]]}}
 
 
 def test_a_promo_leg_that_cannot_be_priced_fails_its_own_platform_only():
-    report = price(boards(), BAD_PROMO)
+    report = price(boards(), promos=BAD_PROMO)
     assert entry(report, "prizepicks")["status"] == "failed"
     assert "Nobody Known" in entry(report, "prizepicks")["reason"]
     assert entry(report, "sleeper")["status"] == "ok" and entry(report, "sleeper")["legs"]
@@ -239,7 +239,7 @@ def test_a_promo_leg_that_cannot_be_priced_fails_its_own_platform_only():
 
 def test_a_promo_leg_that_cannot_be_priced_fails_the_run_when_nothing_else_was_priced():
     with pytest.raises(cli.UserError, match="Nobody Known.*HTTP 500"):
-        price(boards(sleeper=cli.Board(failed="HTTP 500")), BAD_PROMO)
+        price(boards(sleeper=cli.Board(failed="HTTP 500")), promos=BAD_PROMO)
 
 
 def test_a_slip_whose_payout_is_capped_is_said_to_be():
@@ -342,3 +342,61 @@ def test_a_league_missing_from_the_board_is_said_only_when_asked_for():
     args = cli.parse_args(["--platform", "underdog", "--sports", "NBA,NFL"])
     report = cli.report_for(args, ROOT, {"underdog": board}, None, NOW, collect=lambda *a: (sleeper_markets(), []))
     assert entry(report, "underdog")["warnings"] == ["Underdog's NBA lines couldn't be fetched (HTTP 502)"]
+
+
+# --- promos -------------------------------------------------------------------------------------
+
+def sleeper_alone(argv, payload=None):
+    args = cli.parse_args(["--platform", "sleeper", *argv])
+    return cli.report_for(args, ROOT, {"sleeper": cli.Board(payload or sleeper_payload())}, http=None, now=NOW,
+                          collect=lambda *a: (sleeper_markets(), []))
+
+
+def test_promo_flags_price_the_one_platform_named():
+    report = sleeper_alone(["--boost", "1.25"])
+    assert entry(report, "sleeper")["promo"] == "boost 1.25x"
+    out = cli.format_report(report, top=5, verbose=False)
+    assert "SLEEPER | boost 1.25x" in out and "Rule not confirmed" in out and "Paid as credit" in out
+
+
+@pytest.mark.parametrize("pick, multiplier", [("Over 0.5 Points @2.1", 2.1), ("Over 0.5 Points", 1.78)])
+def test_a_promo_leg_can_name_its_multiplier(pick, multiplier):
+    report = sleeper_alone(["--promoLeg", "NBA", "DET vs ATL", "Dee Troit", pick])
+    [leg] = [l for l in entry(report, "sleeper")["legs"] if l["promo_type"]]
+    assert leg["multiplier"] == multiplier
+
+
+def test_a_promo_leg_on_prizepicks_has_no_multiplier():
+    leg = ["NFL", "CHI vs NE", "Caleb Williams", "Over 215.5 Pass Yards @1.5"]
+    with pytest.raises(cli.UserError, match="PrizePicks picks have no multiplier"):
+        price({"prizepicks": boards()["prizepicks"], "sleeper": cli.Board(failed="HTTP 500")},
+              promos={"prizepicks": {"promo_legs": [leg]}})
+
+
+def with_free_pick():
+    payload = sleeper_payload()
+    [points] = [m for m in payload["lines"] if (m["subject_id"], m["wager_type"]) == ("1", "points")]
+    promo = json.loads(json.dumps(points))
+    for option in promo["options"]:
+        option.update(line_type="line_promotion", promotion_type="line_discount", outcome_value=0.5, payout_multiplier="1.78")
+    return {**payload, "promos": [promo]}
+
+
+def test_a_free_pick_in_sleepers_feed_becomes_a_promo_leg_until_told_otherwise():
+    found = entry(sleeper_alone([], with_free_pick()), "sleeper")
+    [free] = [l for l in found["legs"] if l["promo_type"]]
+    assert (free["promo_type"], free["side"], free["line"], free["multiplier"]) == ("free pick", "over", 0.5, 1.78)
+    assert "no size bonus" in found["promo_note"] and found["promo"] is None
+    [slip] = [s for s in found["slips"] if s["size"] == 2]
+    assert [l["promo_type"] for l in slip["legs"]].count("free pick") == 1
+    without = entry(sleeper_alone(["--no-promos"], with_free_pick()), "sleeper")
+    assert not [l for l in without["legs"] if l["promo_type"]] and without["promo_note"] == ""
+
+
+def test_a_platforms_promos_can_be_switched_off_in_platforms_json(tmp_path):
+    platforms = json.loads((ROOT / "platforms.json").read_text())
+    platforms["sleeper"]["promos"] = False
+    root = root_with_overrides(tmp_path, platforms=platforms)
+    args = cli.parse_args(["--platform", "sleeper", "--bonus"])
+    with pytest.raises(cli.UserError, match="promos aren't priced on Sleeper"):
+        cli.load_boards(args, root, http=None)

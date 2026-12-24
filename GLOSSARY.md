@@ -20,7 +20,7 @@ _Avoid_: odds, price
 **Promo**: A bonus entry, a payout boost, or promo legs. At most one kind per **platform** per run, chosen for that run and never saved.
 _Avoid_: promotion
 
-**Promo leg**: A leg on a discounted line, either found in a platform's feed or entered manually. A slip holds at most one.
+**Promo leg**: A leg at a better line or multiplier than the platform's usual one, either found in a platform's feed or entered manually. A slip holds at most one.
 
 **Slip**: An entry on one **platform**, played as either Power (all legs must hit) or Flex (partial payouts), valued by its expected value at the chosen stake. Platforms have their own names for the two, such as Max on Sleeper and Standard on Underdog for Power.
 

@@ -54,8 +54,8 @@ const platforms = (over: Partial<PlatformReport>[]): Report => ({
   ],
 })
 
-async function ran(answer?: Report) {
-  const fetched = stub(answer)
+async function ran(answer?: Report, table?: Parameters<typeof routes>[0]) {
+  const fetched = stub(answer, table)
   render(<App />)
   await waitFor(() => expect(screen.getByRole('button', { name: 'Run' })).toBeEnabled())
   await userEvent.click(screen.getByRole('button', { name: 'Run' }))
@@ -98,6 +98,19 @@ describe('Overview rows', () => {
     await ran(platforms([{ promo: 'bonus' }, { estimated: true }]))
     expect(within(rows()[0]).getByText('Estimated')).toBeInTheDocument()
     expect(within(rows()[1]).getByText('bonus')).toBeInTheDocument()
+  })
+
+  it("names the promo pick in a platform's best slip", async () => {
+    const [slip] = entry.slips
+    await ran(platforms([{ slips: [{ ...slip, legs: [{ ...slip.legs[0], promo_type: 'taco' }, ...slip.legs.slice(1)] }] }, {}]))
+    expect(within(rows().find((r) => /^PrizePicks/.test(r.textContent!))!).getByText('taco')).toBeInTheDocument()
+  })
+
+  it('says beside the result when the rule it was priced by is not confirmed', async () => {
+    const promo_note = 'Rule not confirmed: the boost is taken to raise the profit, not the stake.'
+    await ran(platforms([{}, { promo: 'boost 1.25x', promo_note }]))
+    await goTo('#sleeper')
+    expect(within(detail('Sleeper')).getByText(promo_note)).toBeInTheDocument()
   })
 
   it('counts what was priced, and says when the board was an uploaded one', async () => {
@@ -182,11 +195,11 @@ describe('The open platform', () => {
     expect(detail('Sleeper')).toBeInTheDocument()
   })
 
-  it('holds its own promos and board: Sleeper has no promos, and no board to upload', async () => {
+  it('holds its own promos and board, and only a board that can be uploaded says so', async () => {
     await ran()
     const sleeper = within(detail('Sleeper'))
     expect(sleeper.getByRole('region', { name: 'Board' })).toBeInTheDocument()
-    expect(sleeper.queryByRole('region', { name: 'Promos' })).not.toBeInTheDocument()
+    expect(sleeper.getByRole('region', { name: 'Promos' })).toBeInTheDocument()
     expect(sleeper.queryByText(/upload/i)).not.toBeInTheDocument()
     await userEvent.click(rows()[1])
     const pp = within(await screen.findByRole('region', { name: 'PrizePicks' }))
@@ -270,5 +283,62 @@ describe('Platform chips', () => {
     await userEvent.click(within(group).getByRole('button', { name: 'PrizePicks' }))
     expect(screen.getAllByText('Pick at least one platform.')).toHaveLength(2)
     expect(screen.getByRole('button', { name: 'Run' })).toBeDisabled()
+  })
+})
+
+describe('A promo per platform', () => {
+  const promoKind = (platform: string) => within(within(detail(platform)).getByRole('group', { name: 'Promo kind' }))
+  const sent = (fetchMock: ReturnType<typeof stub>) =>
+    JSON.parse(String(fetchMock.mock.calls.filter(([url]) => url === '/api/run').at(-1)![1]!.body)).promos
+  const rerun = async (fetchMock: ReturnType<typeof stub>) => {
+    const before = fetchMock.mock.calls.filter(([url]) => url === '/api/run').length
+    await userEvent.click(screen.getByRole('button', { name: 'Run' }))
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url === '/api/run')).toHaveLength(before + 1))
+  }
+
+  it('sends a different one for each', async () => {
+    const fetchMock = await ran()
+    await userEvent.click(promoKind('Sleeper').getByRole('button', { name: 'Boost' }))
+    await userEvent.clear(screen.getByLabelText(/boost ×/i))
+    await userEvent.type(screen.getByLabelText(/boost ×/i), '1.25')
+    await goTo('#prizepicks')
+    await userEvent.click(promoKind('PrizePicks').getByRole('button', { name: 'Bonus entry' }))
+    await rerun(fetchMock)
+    expect(sent(fetchMock)).toMatchObject({ sleeper: { bonus: false, boost: 1.25 }, prizepicks: { bonus: true, boost: null } })
+  })
+
+  it('speaks of the platform it is on', async () => {
+    await ran()
+    expect(within(detail('Sleeper')).getByText('(e.g. free picks)')).toBeInTheDocument()
+    await userEvent.click(promoKind('Sleeper').getByRole('button', { name: 'Boost' }))
+    expect(within(detail('Sleeper')).getByText(/^Rule not confirmed/)).toBeInTheDocument()
+    await userEvent.click(promoKind('Sleeper').getByRole('button', { name: 'Bonus entry' }))
+    expect(within(detail('Sleeper')).getByText(/Max slips only/)).toBeInTheDocument()
+  })
+
+  it('fetches a board to pick promo legs from only once they are wanted, and takes the multiplier', async () => {
+    const line = { sport: 'NBA', matchup: 'DET vs ATL', player: 'Dee Troit', stat_label: 'Points', line: 16.5, multipliers: { over: 2.3 } }
+    const fetchMock = await ran(undefined, {
+      'POST /api/boards/sleeper/fetch': () => Response.json({ saved_at: new Date().toISOString(), projections: 4, source: 'fetched' }),
+      'GET /api/boards/sleeper/lines?sports=NFL%2CNBA%2CNHL%2CMLB&hours=24': () => Response.json([line]),
+    })
+    const fetches = () => fetchMock.mock.calls.filter(([url]) => url === '/api/boards/sleeper/fetch').length
+    expect(fetches()).toBe(0)
+    await userEvent.click(promoKind('Sleeper').getByRole('button', { name: 'Promo legs' }))
+    await userEvent.type(await screen.findByLabelText('Find a line on the board'), 'troit')
+    expect(fetches()).toBe(1)
+    await userEvent.click(await screen.findByRole('button', { name: /Dee Troit/ }))
+    const pays = screen.getByLabelText('Pays ×')
+    expect(pays).toHaveValue(2.3)
+    await userEvent.clear(pays)
+    await userEvent.click(screen.getByRole('button', { name: 'Add promo leg' }))
+    expect(screen.getByText(/multiplier/i)).toBeInTheDocument()
+    await userEvent.type(pays, '1.78')
+    await userEvent.click(screen.getByRole('button', { name: 'Add promo leg' }))
+    expect(screen.getByRole('list', { name: 'Promo legs' })).toHaveTextContent('Dee Troit · Over 16.5 Points · 1.78x')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Run' })).toBeEnabled())
+    await rerun(fetchMock)
+    const { multipliers: _, ...picked } = line
+    expect(sent(fetchMock).sleeper.promo_legs).toEqual([{ ...picked, side: 'over', multiplier: 1.78 }])
   })
 })

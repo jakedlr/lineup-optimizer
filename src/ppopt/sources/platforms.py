@@ -3,6 +3,7 @@
 An adapter is a module in this package with:
   FEED                                    what its board is read from, in words
   APP_URL                                 where to save a board by hand for uploading, or None if it can't be
+  FEED_PROMOS                             an example of the promo lines its feed has, or None if they aren't read
   LEFT_OUT                                {league: why its lines aren't read}
   fetch_raw(http) -> bytes                the board, or FetchError
   read_feed(raw) -> payload               the board parsed and checked, or FetchError
@@ -23,6 +24,24 @@ from . import prizepicks, sleeper, underdog
 ADAPTERS = {"prizepicks": prizepicks, "sleeper": sleeper, "underdog": underdog}
 PAYOUT_MODELS = {"fixed_table": load_fixed_table, "per_pick": load_per_pick, "base_table": load_base_table}
 _REQUIRED = ("name", "payout_model", "payouts")
+PROMO_KINDS = ("bonus", "boost", "legs")
+
+
+@dataclass(frozen=True)
+class PromoRule:
+    """How sure the engine is of what one kind of promo pays on a platform."""
+
+    confirmed: bool = False
+    assumed: str = ""  # what the pricing takes the rule to be, while it isn't confirmed
+    credit: str = ""  # which winnings are paid as credit instead of cash, if any
+
+    @property
+    def note(self) -> str:
+        """What to say beside a promo of this kind; "" when there's nothing to warn of."""
+        parts = [] if self.confirmed else [f"Rule not confirmed: {self.assumed or 'priced as on PrizePicks'}."]
+        if self.credit:
+            parts.append(f"Paid as credit: {self.credit}. EV counts credit at face value.")
+        return " ".join(parts)
 
 
 @dataclass(frozen=True)
@@ -33,7 +52,7 @@ class Platform:
     payouts: str  # the payout table's file name, overridable from config/ like any other
     adapter: ModuleType
     slip_names: dict[str, str] = field(default_factory=dict)  # {"power" | "flex": the platform's own name for it}
-    promos: bool = False  # whether a run can price promos on it
+    promos: dict[str, PromoRule] = field(default_factory=dict)  # the kinds of promo a run can price on it
     problem: str = ""  # why its payouts file can't be used: it can't be priced, but the other platforms can
 
     def payout_model_at(self, root: str | Path, file: str | Path | None = None) -> FixedTable | PerPick | BaseTable:
@@ -49,8 +68,24 @@ class Platform:
             return False
         return size in self.payout_model_at(root, file).table.get(slip_type, {})
 
+    def promo_note(self, kind: str) -> str:
+        return self.promos[kind].note if kind in self.promos else ""
+
     def slip_name(self, slip_type: str) -> str:
         return self.slip_names.get(slip_type, slip_type.title())
+
+
+def _promo_rules(pid: str, value) -> dict[str, PromoRule]:
+    """An entry's `promos`: a rule per kind. In a file from before the kinds, true is all of them and false none."""
+    if isinstance(value, bool):
+        return {kind: PromoRule(confirmed=True) for kind in PROMO_KINDS} if value else {}
+    if not isinstance(value, dict) or not all(isinstance(rule, dict) for rule in value.values()):
+        raise ValueError(f"platforms.json: {pid}'s promos need an object with a rule for each kind")
+    if unknown := [k for k in value if k not in PROMO_KINDS]:
+        raise ValueError(f"platforms.json: {pid} has an unknown kind of promo {unknown[0]!r}; "
+                         f"choose from {', '.join(PROMO_KINDS)}")
+    return {kind: PromoRule(rule.get("confirmed") is True, str(rule.get("assumed", "")), str(rule.get("credit", "")))
+            for kind, rule in value.items()}
 
 
 def _payouts_problem(payout_model: str, path: Path) -> str:
@@ -96,7 +131,7 @@ def load_platforms(root: str | Path) -> dict[str, Platform]:
             raise ValueError(f"platforms.json: {pid} has no board reader")
         problem = _payouts_problem(entry["payout_model"], config_file(root, entry["payouts"]))
         platforms[pid] = Platform(pid, *(entry[f] for f in _REQUIRED), adapter=ADAPTERS[pid],
-                                  slip_names=entry.get("slip_names", {}), promos=entry.get("promos", pid == "prizepicks") is True,  # a file from before `promos`
+                                  slip_names=entry.get("slip_names", {}), promos=_promo_rules(pid, entry.get("promos", pid == "prizepicks")),
                                   problem=problem and f"{entry['payouts']} can't be used: {problem}")
     if "prizepicks" not in platforms:
         raise ValueError("platforms.json: no entry for prizepicks")

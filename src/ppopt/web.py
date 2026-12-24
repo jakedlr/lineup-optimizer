@@ -132,9 +132,11 @@ class PromoLegIn(BaseModel):
     stat_label: str = Field(min_length=1)
     side: Literal["over", "under"]
     line: float
+    multiplier: float | None = Field(None, gt=0)
 
     def cli_values(self) -> list[str]:
-        return [self.sport, self.matchup, self.player, f"{self.side.title()} {self.line:g} {self.stat_label}"]
+        pays = f" @{self.multiplier:.4f}" if self.multiplier else ""
+        return [self.sport, self.matchup, self.player, f"{self.side.title()} {self.line:g} {self.stat_label}{pays}"]
 
 
 # The run settings' fields, checked alike wherever they arrive: with a run, or saved for every run.
@@ -230,12 +232,9 @@ class RunSettings(BaseModel):
         if self.ref_slip:
             args.ref_slip = (self.ref_slip[:-1], int(self.ref_slip[-1]))
         args.no_cache = self.no_cache
-        # Only PrizePicks' promos can be priced so far (`promos` in platforms.json), so the engine takes one.
-        promo = self.promos.get("prizepicks", Promo())
-        args.bonus = promo.bonus
-        args.boost = promo.boost
-        args.promo_legs = [leg.cli_values() for leg in promo.promo_legs]
-        args.no_promos = not promo.feed_promos
+        args.promos = {pid: {"bonus": promo.bonus, "boost": promo.boost, "no_promos": not promo.feed_promos,
+                             "promo_legs": [leg.cli_values() for leg in promo.promo_legs]}
+                       for pid, promo in self.promos.items()}
         return args
 
 
@@ -338,8 +337,10 @@ def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None
             "devig": list(PRICING_METHODS),
             "ref_slips": listed(set().union(*slips.values())),
             "defaults": {**default_settings(), "platforms": list(known)},
+            # promo_notes: what to say beside a kind of promo whose rule isn't confirmed, or that pays credit.
             # app_url: where to save a board by hand when the fetch fails, null where it can't be.
-            "platforms": [{"id": p.id, "name": p.name, "slip_names": p.slip_names, "promos": p.promos,
+            "platforms": [{"id": p.id, "name": p.name, "slip_names": p.slip_names, "promos": bool(p.promos), "feed_promos": p.adapter.FEED_PROMOS,
+                           "promo_notes": {kind: p.promo_note(kind) for kind in p.promos if p.promo_note(kind)},
                            "ref_slips": listed(slips[p.id]), "app_url": p.adapter.APP_URL} for p in known.values()],
         }
 
@@ -597,12 +598,14 @@ def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None
         cfg = Config.load(root)
         lines, _ = store.platform.adapter.parse(payload, cfg, wanted, now(), hours or defaults.hours)
         rows = {
-            (l.player, cfg.stat_label(l.sport, l.stat), l.line, l.sport, matchup_label(game_id(l.sport, l.teams)))
+            (l.player, cfg.stat_label(l.sport, l.stat), l.line, l.sport, matchup_label(game_id(l.sport, l.teams)),
+             tuple(sorted(l.multipliers.items())))
             for l in lines if l.stat and not l.unpriced
         }
         return [
-            {"sport": sport, "matchup": matchup, "player": player, "stat_label": label, "line": line}
-            for player, label, line, sport, matchup in sorted(rows)
+            {"sport": sport, "matchup": matchup, "player": player, "stat_label": label, "line": line,
+             **({"multipliers": dict(multipliers)} if multipliers else {})}
+            for player, label, line, sport, matchup, multipliers in sorted(rows)
         ]
 
     @app.put("/api/boards/{platform}")

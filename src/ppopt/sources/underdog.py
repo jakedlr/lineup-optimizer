@@ -16,6 +16,7 @@ LINES = "https://api.underdogfantasy.com/v1/over_under_lines?sport_id={league}"
 LEAGUES = ("NFL", "NBA", "NHL", "MLB")
 LEFT_OUT: dict[str, str] = {}
 FEED = "Underdog's public feed"
+FEED_PROMOS = None  # its feed marks a promo line, but none has been seen to read
 APP_URL = None  # its board is put together from several answers, so there's no page to save by hand
 
 SIDES = {"higher": "over", "lower": "under"}

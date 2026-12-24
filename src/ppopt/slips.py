@@ -6,9 +6,10 @@ on average is a sum of products of its legs' worths. The one exception is a slip
 cap: its EV counts the cap, but a slip of shorter shots may beat it.
 
 A Flex on a base table (Underdog) is different: a miss still pays, by the multipliers of the picks that hit, so how a
-leg's worth splits into probability and multiplier matters. There slips are improved a leg at a time from
-several starts, which finds the best there is on every board tried against brute force. Promo legs are handled by also trying each promo
-leg alongside the best non-promo legs from other games.
+leg's worth splits into probability and multiplier matters. The same goes for a boost or a bonus entry wherever picks
+pay their own multipliers: those count a slip's profit, so of two legs worth the same the longer shot is better. There
+slips are improved a leg at a time from several starts, which finds the best there is on every board tried against brute
+force. Promo legs are handled by also trying each promo leg alongside the best non-promo legs from other games.
 """
 
 import math
@@ -29,39 +30,48 @@ def _best_per_game(legs: list[Leg], exclude_game: str | None = None) -> list[Leg
     return sorted(best.values(), key=lambda l: l.worth, reverse=True)
 
 
-def _search(legs: list[Leg], model: BaseTable, slip_type: str, size: int) -> list[Leg]:
-    """The best slip of this size that swapping legs finds, one leg per game. With the others fixed, a leg counts by
-    hit x worth + miss x (1 - p), so each start is the top of the per-game best legs under one weight for a miss, and
-    each leg in turn is swapped for the best there is until none improves the slip."""
+def _worth_considering(legs: list[Leg]) -> dict[str, list[Leg]]:
+    """{game: its legs that no other in the game matches on both win probability and multiplier}."""
     by_game: dict[str, list[Leg]] = {}
-    for leg in legs:
-        by_game.setdefault(leg.game_id, []).append(leg)
-    if len(by_game) < size:
+    for leg in sorted(legs, key=lambda l: (l.prob, l.multiplier), reverse=True):
+        kept = by_game.setdefault(leg.game_id, [])
+        if not kept or leg.multiplier > kept[-1].multiplier:
+            kept.append(leg)
+    return by_game
+
+
+def _search(legs: list[Leg], model: PerPick | BaseTable, slip_type: str, size: int, bonus: bool, boost: float | None,
+            promo: Leg | None = None) -> list[Leg]:
+    """The best slip of this size that swapping legs finds, one leg per game, around `promo` when given. Each start is
+    the top of the per-game best legs under one weight for a miss (what it's worth that a leg is likelier to miss at
+    the same worth); each leg in turn is then swapped for the best there is until none improves the slip."""
+    by_game = _worth_considering([l for l in legs if promo is None or l.game_id != promo.game_id])
+    free = size - (promo is not None)
+    if len(by_game) < free:
         return []
+    pool = [l for g in by_game.values() for l in g]
+    fixed = [(promo.prob, promo.multiplier)] if promo else []
 
-    def picks(chosen):
-        return [(l.prob, l.multiplier) for l in chosen]
-
-    best, best_ev = [], -math.inf
+    best, best_back = [], -math.inf
     for weight in MISS_WEIGHTS:
-        def score(leg: Leg, hit: float = 1.0, miss: float = weight) -> float:
-            return hit * leg.worth + miss * (1 - leg.prob)
+        def score(leg: Leg) -> float:
+            return leg.worth / model.EVEN + weight * (1 - leg.prob)
 
-        chosen = sorted((max(g, key=score) for g in by_game.values()), key=score, reverse=True)[:size]
-        ev, improved = model.ev(picks(chosen), slip_type, 1)[1], True
+        chosen = sorted((max(g, key=score) for g in by_game.values()), key=score, reverse=True)[:free]
+        now, improved = -math.inf, True
         while improved:
             improved = False
-            for i in range(size):
+            for i in range(free):
                 others = chosen[:i] + chosen[i + 1:]
-                hit, miss = model.slopes(slip_type, picks(others))
+                back = model.beside(slip_type, fixed + [(l.prob, l.multiplier) for l in others], bonus, boost,
+                                    promo is not None)
                 games = {l.game_id for l in others}
-                swap = max((l for l in legs if l.game_id not in games), key=lambda l: score(l, hit, miss))
-                swapped = [*others, swap]
-                if (now := model.ev(picks(swapped), slip_type, 1)[1]) > ev + 1e-12:
-                    chosen, ev, improved = [*chosen[:i], swap, *chosen[i + 1:]], now, True
-        if ev > best_ev:
-            best, best_ev = chosen, ev
-    return sorted(best, key=lambda l: l.worth, reverse=True)
+                swap = max((l for l in pool if l.game_id not in games), key=lambda l: back(l.prob, l.multiplier))
+                if (found := back(swap.prob, swap.multiplier)) > now + 1e-12:
+                    chosen, now, improved = [*chosen[:i], swap, *chosen[i + 1:]], found, True
+        if now > best_back:
+            best, best_back = chosen, now
+    return ([promo] if promo else []) + sorted(best, key=lambda l: l.worth, reverse=True)
 
 
 def best_slip(
@@ -80,14 +90,18 @@ def best_slip(
     for promo in (l for l in legs if l.promo):
         candidates.append([promo] + _best_per_game(regular, exclude_game=promo.game_id)[: size - 1])
 
-    if isinstance(model, BaseTable) and slip_type == "flex":
-        candidates.append(_search(regular, model, slip_type, size))
+    # Ranking by worth isn't enough where a miss still pays by the hits, nor under a promo, which counts profit only.
+    if (isinstance(model, BaseTable) and slip_type == "flex") or (
+            not isinstance(model, FixedTable) and (bonus or boost is not None)):
+        for promo in (None, *(l for l in legs if l.promo)):
+            candidates.append(_search(regular, model, slip_type, size, bonus, boost, promo))
 
     best = None
     for chosen in candidates:
         if len(chosen) < size:
             continue
-        ev, pct = model.ev([(l.prob, l.multiplier) for l in chosen], slip_type, stake, bonus=bonus, boost=boost)
+        ev, pct = model.ev([(l.prob, l.multiplier) for l in chosen], slip_type, stake, bonus=bonus, boost=boost,
+                           promo_pick=any(l.promo for l in chosen))
         if best is None or ev > best.ev:
             best = Slip(slip_type, tuple(chosen), ev, pct)
     return best
@@ -105,7 +119,8 @@ def best_slips(
     """Best slip for every type/size the payout model offers, sorted by EV.
 
     Bonus entries are Power-only: PrizePicks pays bonus Flex lineups on a
-    different (undocumented, player-unfavourable) structure.
+    different (undocumented, player-unfavourable) structure, and what the
+    others do isn't known.
     """
     slips = []
     for slip_type, by_size in model.table.items():

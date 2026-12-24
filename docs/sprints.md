@@ -740,3 +740,27 @@ of what its app shows.
 - No NHL game fell within 48 hours (the league's Christmas break), so NHL was read but not priced live.
 - `platforms.json` in the plan held the payout factor; it sits beside the table it scales instead, so one file holds all
   there is to edit about Underdog's payouts.
+
+## Sprint 16: a promo per platform
+
+**Goal:** a Sleeper boost and an Underdog bonus entry priced in one run.
+
+**Done criteria**
+- [x] Each platform takes its own promo in one request; two on one platform are a 422; promos are never saved
+- [x] A boost and a bonus entry are priced where picks have multipliers, equal to going through every outcome, cap and payout
+      factor included; the best slip under either equals brute force on 7 games
+- [x] Sleeper's feed promos (free picks, boosted picks) become promo legs, on the over only
+- [x] A promo leg entered by hand carries its multiplier, on the page and with `@1.78` on the CLI
+- [x] A rule that isn't confirmed says so, with what was assumed, on the page and in the CLI; Sleeper's credit is named
+- [x] The promo sits in each platform's detail and the overview marks rows that have one
+- [ ] Review done, fixes in a second commit
+
+**Notes**
+- Sleeper's rules come from its terms, which say "profit" but give no formula. Underdog's aren't known: its help pages refuse
+  automated reads. A screenshot of a slip with a boost or a bonus entry on either would settle it.
+- Ranking legs by `p × m` isn't enough under a boost or bonus, as those count profit: the leg-swapping search from Sprint 15
+  now does these too.
+- An offer's own limits aren't checked. The user's Sleeper boost asked for three picks, one sport, 4.0x at least and $30 at
+  most: the slip list by size, the leagues and the stake cover all but the least payout.
+- Underdog's promo lines stay unpriced: none of 6,161 lines on 2026-12-23 was one.
+- The page said a 1.4 boost turns 6x into 8.4x. The engine always priced 8x, by the profit; the text was wrong.

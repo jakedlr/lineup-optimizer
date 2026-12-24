@@ -10,7 +10,7 @@ from .models import PromoLeg
 
 _SUFFIXES = {"jr", "sr", "ii", "iii", "iv", "v"}
 _GAME_SEPARATOR = re.compile(r"\s+vs?\.?\s+|\s*@\s*|\s*-\s*", re.IGNORECASE)
-_PICK = re.compile(r"^\s*(over|under|more|less)\s+(\d+(?:\.\d+)?)\s+(.+?)\s*$", re.IGNORECASE)
+_PICK = re.compile(r"^\s*(over|under|more|less)\s+(\d+(?:\.\d+)?)\s+(.+?)(?:\s+@\s*(\d+(?:\.\d+)?)x?)?\s*$", re.IGNORECASE)
 _SIDES = {"over": "over", "more": "over", "under": "under", "less": "under"}
 
 
@@ -121,8 +121,9 @@ def parse_game(sport: str, text: str, cfg: Config) -> frozenset[str]:
     return frozenset(teams)
 
 
-def parse_pick(sport: str, text: str, cfg: Config) -> tuple[str, float, str]:
-    """'Over 215.5 Pass Yards' -> ('over', 215.5, 'pass_yards')."""
+def parse_pick(sport: str, text: str, cfg: Config) -> tuple[str, float, str, float | None]:
+    """'Over 215.5 Pass Yards' -> ('over', 215.5, 'pass_yards', None). With '@1.78' after it, 1.78 is the pick's
+    multiplier."""
     m = _PICK.match(text)
     if not m:
         raise ValueError(f"can't read pick {text!r}; use e.g. 'Over 215.5 Pass Yards'")
@@ -130,18 +131,23 @@ def parse_pick(sport: str, text: str, cfg: Config) -> tuple[str, float, str]:
     if line % 1 != 0.5:
         raise ValueError(f"line {line} in {text!r} must be a half-point line (e.g. {int(line)}.5)")
     stat = cfg.platform_stat("prizepicks", sport, stat_name)
+    if stat is None and stat_name in cfg.stats[sport]["models"]:  # one PrizePicks has no name for
+        stat = stat_name
     if stat is None:
         raise ValueError(f"unknown {sport} stat {stat_name!r}; add it to stats.json")
-    return side, line, stat
+    multiplier = float(m[4]) if m[4] else None
+    if multiplier == 0:
+        raise ValueError(f"the multiplier in {text!r} must be more than 0")
+    return side, line, stat, multiplier
 
 
-def parse_promo_leg(values: list[str], cfg: Config) -> PromoLeg:
+def parse_promo_leg(values: list[str], cfg: Config, platform: str = "prizepicks") -> PromoLeg:
     """Parse the four --promoLeg values: SPORT GAME PLAYER PICK."""
     sport_raw, game, player, pick = values
     sport = sport_raw.strip().upper()
     if sport not in cfg.stats:
         raise ValueError(f"unknown sport {sport_raw!r}; choose from {', '.join(cfg.stats)}")
-    side, line, stat = parse_pick(sport, pick, cfg)
+    side, line, stat, multiplier = parse_pick(sport, pick, cfg)
     return PromoLeg(
         sport=sport,
         teams=parse_game(sport, game, cfg),
@@ -149,4 +155,6 @@ def parse_promo_leg(values: list[str], cfg: Config) -> PromoLeg:
         stat=stat,
         line=line,
         side=side,
+        platform=platform,
+        multiplier=multiplier,
     )

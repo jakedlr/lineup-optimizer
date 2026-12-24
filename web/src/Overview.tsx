@@ -71,6 +71,9 @@ interface Props {
   children?: ReactNode
 }
 
+/** The promo a row's EV counts on: the one chosen for the run, or a promo pick from the board in its best slip. */
+const promoOf = (r: Row) => r.entry?.promo || r.best?.legs.find((l) => l.promo_type)?.promo_type
+
 /** One row per platform, each a link that opens it. */
 export function Overview({ rows, open, ran, stale, busy, children }: Props) {
   return (
@@ -94,7 +97,7 @@ export function Overview({ rows, open, ran, stale, busy, children }: Props) {
                 <>
                   <span className="o-slip">
                     {slipName(r.best)}
-                    {r.entry?.promo && <span className="badge">{r.entry.promo}</span>}
+                    {promoOf(r) && <span className="badge">{promoOf(r)}</span>}
                   </span>{' '}
                   <span className={`o-ev num ${['neg', '', 'pos'][signOf(r.best.ev, 2) + 1]}`}>{signedMoney(r.best.ev)}</span>{' '}
                   <span className="o-pct num muted">{signedPct(r.best.ev_pct)}</span>{' '}
