@@ -429,7 +429,7 @@ input[type='search']::-webkit-search-cancel-button { filter: grayscale(1) bright
 .overview-rows[data-stale] { opacity: 0.5; }
 .overview-rows li + li { border-top: 1px solid var(--rule); }
 .overview-row {
-  display: grid; grid-template-columns: minmax(9rem, 14rem) minmax(6rem, 10rem) 7.5rem 4.5rem minmax(0, 1fr) 12px;
+  display: grid; grid-template-columns: minmax(9rem, 14rem) minmax(6rem, 10rem) minmax(7.5rem, max-content) 4.5rem minmax(0, 1fr) 12px;
   align-items: center; gap: 4px 16px; min-height: 52px; padding: 10px 20px; color: inherit; text-decoration: none;
 }
 .overview-row[aria-current] { background: var(--raised); }
@@ -480,6 +480,7 @@ input[type='search']::-webkit-search-cancel-button { filter: grayscale(1) bright
 .slip header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 10px; }
 .slip h4 { font-size: var(--fs-section); font-weight: 500; margin-right: auto; }
 .slip header .num:first-of-type { font-size: var(--fs-title); font-weight: 700; letter-spacing: -0.01em; } /* the answer figure leads */
+.slip-note { margin: -4px 0 10px; }
 .slip ul {
   list-style: none; margin: 0; padding: 0; overflow-x: auto;
   display: grid; grid-template-columns: repeat(4, max-content) 1fr; column-gap: 20px; row-gap: 8px;
@@ -494,7 +495,13 @@ input[type='search']::-webkit-search-cancel-button { filter: grayscale(1) bright
   .slip ul { overflow-x: visible; grid-template-columns: max-content max-content max-content minmax(0, 1fr); column-gap: 12px; row-gap: 12px; }
   .slip-leg { row-gap: 2px; align-items: start; }
   .slip-leg .who { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
-  .slip-leg .pick { grid-column: 2 / -1; grid-row: 2; }
+  .slip-leg .pick { grid-column: 2 / -1; grid-row: 2; white-space: normal; }
+}
+/* The narrowest phones: the player takes the first line, so a long name isn't squeezed into a sliver of it. */
+@media (max-width: 22.5rem) {
+  .slip-leg .who { grid-column: 2 / -1; grid-row: 1; }
+  .slip-leg .tag, .slip-leg .muted:not(.pays) { grid-row: 2; }
+  .slip-leg .pick { grid-row: 3; }
 }
 .badge {
   display: inline-block; margin-left: 8px; font-size: var(--fs-small); font-weight: 500; line-height: 18px;
@@ -526,7 +533,7 @@ td.num { font-variant-numeric: tabular-nums; }
 @media (width > 40rem) and (width <= 68.75rem) {
   .legs-table .c-sport, .legs-table .c-matchup { display: none; }
   /* The overview's state goes under the slip, where there's room for it. */
-  .overview-row { grid-template-columns: minmax(8rem, 1fr) minmax(8rem, 1fr) 7.5rem 4.5rem 12px; }
+  .overview-row { grid-template-columns: minmax(8rem, 1fr) minmax(8rem, 1fr) minmax(7.5rem, max-content) 4.5rem 12px; }
   .o-state, .o-state[data-wide] { grid-column: 2 / 5; text-align: left; }
   .o-go { grid-row: 1; }
   .c-player .sub { display: block; font-size: var(--fs-small); font-weight: 400; color: var(--muted); white-space: nowrap; }

@@ -50,7 +50,7 @@ screen.
    one run. Promo lines already in a feed, such as PrizePicks' tacos and Sleeper's free picks, are included unless you
    untick them.
 3. **Run.** A progress bar under Run shows the boards being fetched and the requests to the sportsbooks as they go
-   (usually under a minute, instant when the odds are cached). The odds are asked for once, however many platforms.
+   (usually about 20 seconds for all three platforms, a few when the odds are cached). The odds are asked for once, however many platforms.
 4. **Read the overview.** Each platform has a row with its best slip and that slip's EV, best first. One that
    couldn't be read, or had nothing to price, comes last and says why; the others still show their results.
 5. **Open a platform** by its row: its promos, its board, **Best Slips**, **Top Legs** and anything **Unpriced**. The
@@ -86,8 +86,8 @@ switchable. Legs count towards a tier one platform at a time, since a slip lives
 named in the last line. The legs listed may be on another platform, where they're better still: the page has each
 platform's own list. When no tier is met, or no platform has a new leg since its last alert, it arrives
 silently at priority 1. When no platform's board can be fetched, switching auto runs off, it alerts at priority 4. *Check* says whether a topic looks
-unused, has recent messages, or is reserved; *Server and token* points at a self-hosted or protected
-topic and sets the time zone of alert titles (the browser's, at first).
+unused, has recent messages, or is reserved; *Alert times in* sets the time zone of alert titles (the
+browser's, at first), and *Server and token* points at a self-hosted or protected topic.
 
 ## How it works
 
@@ -152,7 +152,8 @@ board is more than 30 minutes old.
 - **Books**: each book's probability. *books differ* flags a gap of 3 percentage points or more.
 - **Notes**: *same game* marks a pick from a game already listed higher up. It's shown, but
   never put in the same lineup. *taco (modelled)* marks an estimated promo line (see below).
-- **Best slips**: the top lineup for each type and size, sorted by EV.
+- **Best slips**: the top lineup for each type and size, sorted by EV. One above +25% of the stake with no promo is marked
+  *Unusually high*: check its payout in the app, as a payout that changed is likelier than a find that good.
 - **Unpriced lines**: the platform's lines skipped and why. *Show lines* in the app, or `-v` on the CLI,
   lists them.
 - **Warnings** include a book that has games in the window but no player props posted yet. Books
@@ -258,7 +259,7 @@ and how to save the board from your browser instead; then pass it with
 ```
 
 `GAME` accepts abbreviations or names in either order (`CHI vs NE`, `NE @ CHI`,
-`Bears - Patriots`). `PICK` is `Over|Under <line> <stat>`, using PrizePicks' stat names
+`Bears - Patriots`). `PICK` is `Over|Under <line> <stat>`, using the stat names shown in the report
 (`More`/`Less` work too).
 
 ## Stack
@@ -357,9 +358,11 @@ Agent skills from these repos were used to plan, design and build this project w
 
 | Skills | Repo | Used for | Install |
 |---|---|---|---|
-| `domain-modeling`, `grilling` (`/grill-me`, `/grill-with-docs`), `writing-for-agents` | [mattpocock/skills](https://github.com/mattpocock/skills) (Matt Pocock) | The glossary and ADR, stress-testing the web app plan, and `CLAUDE.md` | `/plugin install mattpocock-skills@claude-plugins-official` |
+| `domain-modeling`, `grilling` (`/grill-me`, `/grill-with-docs`), `tdd`, `code-review`, `writing-for-agents` | [mattpocock/skills](https://github.com/mattpocock/skills) (Matt Pocock) | The glossary and ADRs, stress-testing the web app plan, building test-first, the review at the end of each sprint, and `CLAUDE.md` | `/plugin install mattpocock-skills@claude-plugins-official` |
 | `design-taste-frontend` | [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) | The app's visual style (achromatic ledger), its review and the measured checks | `/plugin marketplace add Leonxlnx/taste-skill`, then `/plugin install taste-skill@taste-skill` |
-| `emil-design-eng` and the rest of the set | [emilkowalski/skills](https://github.com/emilkowalski/skills) (Emil Kowalski) | Motion and interaction: press feedback, easing, what not to animate | `npx skills@latest add emilkowalski/skills -g` |
+| `emil-design-eng`, `review-animations`, `break-ui` and the rest of the set | [emilkowalski/skills](https://github.com/emilkowalski/skills) (Emil Kowalski) | Motion and interaction: press feedback, easing, what not to animate; the worst-case data the page is tested with | `npx skills@latest add emilkowalski/skills -g` |
+
+The page is tested in a real browser with Microsoft's [Playwright](https://playwright.dev).
 
 ## Development
 
@@ -377,5 +380,5 @@ with hot reload and proxies `/api` to the app on port 8000.
 the web app's build log. Engine code is in `src/ppopt/`: `odds.py` (vig removal), `payouts.py`
 (EV maths), `slips.py` (lineup building), `promo_model.py` (promo estimates),
 `matching.py`/`pricing.py` (joining a platform to the books), `sources/` (data fetching),
-`progress.py` (run progress), `cli.py` (the CLI and the shared `report_for`) and `web.py` (the
+`progress.py` (run progress), `boards.py` (saved boards), `runs.py` (the run in progress), `alerts.py` (phone alerts), `cli.py` (the CLI and the shared `report_for`) and `web.py` (the
 HTTP API). The page is in `web/src/`.

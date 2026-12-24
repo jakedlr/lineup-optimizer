@@ -795,3 +795,27 @@ of what its app shows.
   considered, even in a game a usual leg already covers. Left as it is: it can only make an alert quieter.
 - The legs listed can be on a platform other than the title's, where they're better still. That follows from listing each once,
   on its best (decision 10 in `EXPANSION.md`).
+
+## Sprint 18: polish and hardening
+
+**Goal:** it feels like one tool.
+
+**Done criteria**
+- [x] The page reviewed against `EXPANSION.md` §6, its motion against `review-animations`, and its layout with worst-case data
+- [x] All three platforms run fresh in under 45 s
+- [x] README and DESIGN read end to end; dead code deleted
+- [ ] The user has decided what happens to `EXPANSION.md`
+- [ ] Review done, fixes in a second commit
+
+**Notes**
+- Timing, 2026-12-23, all leagues, 48 hours, fresh boards and odds: 19 s, of which the odds took 10 s (59 requests). An
+  earlier run spent 14 s on 71 requests.
+- The worst case lives in `web/e2e/worst-case.ts`, and answers every API call itself. It broke four things, each fixed: a
+  slip's pick ran off a phone's screen, names shattered over five lines at 320 wide, a large EV ran into its percentage in
+  the overview, and one of something was "1 legs".
+- `EXPANSION.md` §11 promised a warning on an EV above +25% of the stake with no promo. It had never been built.
+- The motion review found nothing to change: every transition is under 300 ms and on transform, opacity or colour (the
+  progress bar's 250 ms is linear on purpose), hover is gated, reduced motion drops movement.
+- `inspect.mjs` still warns that 3 of 15 blocks start on the first desktop screen. That's the order signed off in Sprint 12, with
+  the setup above the report.
+- Dead code: one unused import. No unused CSS or modules.

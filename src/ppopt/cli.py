@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .matching import Config, config_file, game_id, matchup_label, parse_promo_leg
+from .matching import Config, config_file, matchup_label, parse_promo_leg
 from .progress import BOOK_NAMES, raise_first_error
 from .pricing import PRICING_METHODS, WORST, PromoError, price_lines, price_promo
 from .slips import best_slips

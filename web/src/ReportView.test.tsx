@@ -30,6 +30,18 @@ describe('Best Slips money', () => {
     expect(zero).not.toHaveClass('pos')
   })
 
+  it('says to check the payout where an EV without a promo is over a quarter of the stake', () => {
+    const [slip] = entry.slips
+    const at = (size: number, ev_pct: number, promo_type = '') => ({ ...slip, size, ev_pct, legs: slip.legs.map((l, i) => ({ ...l, promo_type: i ? '' : promo_type })) })
+    const { unmount } = view(reportWith({ promo: null, slips: [at(2, 0.251), at(3, 0.25), at(4, 0.9, 'taco')] }))
+    const flagged = screen.getAllByText(/check the payout in the app/i)
+    expect(flagged).toHaveLength(1)
+    expect(flagged[0].closest('article')).toHaveTextContent('+25.1%')
+    unmount()
+    view(reportWith({ promo: 'boost 1.4x', slips: [at(2, 0.9)] }))
+    expect(screen.queryByText(/check the payout/i)).not.toBeInTheDocument()
+  })
+
   it('drops the "one leg per game" helper', () => {
     view()
     expect(screen.queryByText(/one leg per game/i)).not.toBeInTheDocument()

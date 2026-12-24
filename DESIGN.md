@@ -127,8 +127,11 @@ underdog_payouts.json   Underdog's payouts by size and hits, and the payout fact
 aliases.json            player-name aliases
 teams.json              team abbreviations / names / nicknames per sport
 stats.json              each platform's stat names → canonical stat; promo model + cv per stat
+books.json              each sportsbook's market names, regional host and pacing
+config/                 edited copies of the JSON files above, used in their place
 src/ppopt/
   models.py             Leg, PlatformLine, BookMarket, PromoLeg, Slip
+  progress.py           a run's progress, and how long it took
   odds.py               American odds ↔ implied probability, devig methods
   payouts.py            the payout models, boost/bonus adjustment, slip EV, break-even
   slips.py              best-slip construction
@@ -140,11 +143,13 @@ src/ppopt/
   cli.py                the CLI, and the run shared with the app (`report_for`)
   web.py, runs.py       the HTTP API; the run in progress
   alerts.py             phone alerts
-tests/                  pytest; sources tested against saved responses in samples/
+web/src/                the page (React); web/e2e/ its Playwright specs
+tests/                  pytest; sources tested against saved responses in tests/fixtures/
+tools/probe.py          a look at a platform's live feed
 ```
 
 ## Risks
 
 - Book internal feeds change without notice; scraping is likely against their ToS.
 - The platforms' feeds are undocumented and could close or gain bot protection; saved boards (`--board`, and an upload for PrizePicks) are the fallback.
-- Payout multipliers change; re-verify `payouts.json` periodically.
+- Payout multipliers change; re-verify each platform's payouts file periodically. The page marks a slip above +25% of the stake with no promo, as a payout that changed is likelier than a find that good.

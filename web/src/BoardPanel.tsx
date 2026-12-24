@@ -1,6 +1,6 @@
 import { useRef, useState, type DragEvent } from 'react'
 import type { BoardInfo } from './api'
-import { ago, minutesSince, sentence, STALE_MINUTES } from './format'
+import { counted, ago, minutesSince, sentence, STALE_MINUTES } from './format'
 import { useNow } from './useNow'
 
 interface Props {
@@ -101,7 +101,7 @@ export function BoardPanel({ name, board, fetching, fetchError, uploading, locke
               <strong>
                 {SOURCE[board.source] ?? 'Saved'} {ago(age)}
               </strong>{' '}
-              <span className="muted">· {board.projections.toLocaleString('en-US')} lines</span>
+              <span className="muted">· {counted(board.projections, 'line')}</span>
             </p>
             {fetching ? (
               <p className="muted">Fetching board…</p>

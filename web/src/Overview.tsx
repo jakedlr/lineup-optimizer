@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { PlatformOption, PlatformReport, Slip } from './api'
-import { ago, minutesSince, sentence, signedMoney, signedPct, signOf, slipName, STALE_MINUTES } from './format'
+import { ago, counted, minutesSince, sentence, signedMoney, signedPct, signOf, slipName, STALE_MINUTES } from './format'
 import { useNow } from './useNow'
 
 /** A platform's line in the overview: what the shown report says of it, if anything. */
@@ -46,7 +46,7 @@ function State({ row, ran }: { row: Row; ran: Ran | null }) {
   const before = board && ran ? minutesSince(board.saved_at, Date.parse(ran.at)) : 0
   return (
     <>
-      {`${entry.legs.length.toLocaleString('en-US')} legs priced`}
+      {`${counted(entry.legs.length, 'leg')} priced`}
       {board && (board.source === 'uploaded' || before >= REUSED_MINUTES) && (
         <>
           {' · '}

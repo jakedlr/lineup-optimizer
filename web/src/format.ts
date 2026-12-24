@@ -37,6 +37,9 @@ export const signedMoney = (x: number) => USD.format(signOf(x, 2) === 0 ? 0 : x)
 /** A stake: "$1,000", or "$7.50" when it has cents. */
 export const money = (x: number) => (Number.isInteger(x) ? USD_WHOLE : USD_CENTS).format(x)
 
+/** How many of something: "1 leg", "1,284 legs". */
+export const counted = (n: number, one: string) => `${n.toLocaleString('en-US')} ${one}${n === 1 ? '' : 's'}`
+
 /** An engine message as a sentence: its first letter capitalised. */
 export const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 

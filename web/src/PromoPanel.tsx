@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getBoardLines, type BoardLine, type PlatformOption, type PromoLeg, type Side } from './api'
-import { pick } from './format'
+import { counted, pick } from './format'
 import { Segmented } from './Segmented'
 import { positive, type Problem, type Promotion } from './settings'
 
@@ -95,7 +95,7 @@ function LegPicker({ platform, sports, hours, boardKey, onAdd }: Omit<Props, 'pl
         <span>Find a line on the board</span>
         <input
           type="search"
-          placeholder={lines ? `Player or stat, e.g. "embiid points" (${lines.length.toLocaleString('en-US')} lines)` : 'Loading lines…'}
+          placeholder={lines ? `Player or stat, e.g. "embiid points" (${counted(lines.length, 'line')})` : 'Loading lines…'}
           value={query}
           disabled={!lines}
           onChange={(e) => {

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { dayClock, elapsed, money, sentence, signOf, signedMoney, signedPct } from './format'
+import { counted, dayClock, elapsed, money, sentence, signOf, signedMoney, signedPct } from './format'
+
+describe('counted', () => {
+  it('takes the singular for one only, and separates thousands', () => {
+    expect([0, 1, 2, 1284].map((n) => counted(n, 'leg'))).toEqual(['0 legs', '1 leg', '2 legs', '1,284 legs'])
+  })
+})
 
 describe('money', () => {
   it('signs an EV with thousands separators and a true minus', () => {
