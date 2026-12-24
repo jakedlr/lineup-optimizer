@@ -30,6 +30,10 @@ class Refused(FetchError):
     """A 403 taken as an answer: asked once, and not again."""
 
 
+class RateLimited(FetchError):
+    """Pushed back again after waiting, or asked to wait too long: time to leave it alone."""
+
+
 def scrapling_fetch(url: str) -> tuple[int, bytes, dict]:
     """Fetch over TLS-impersonating HTTP with Scrapling's Fetcher. Returns status, body and response headers."""
     from scrapling.fetchers import Fetcher
@@ -368,7 +372,7 @@ class Http:
         wait = retry_after(headers) if status == RATE_LIMITED else None
         if wait is not None and wait > MAX_RETRY_AFTER:
             pacer.slow_down(self.delay)
-            raise FetchError(f"rate-limited: HTTP {status} from {url}, asked to wait {wait:g}s")
+            raise RateLimited(f"rate-limited: HTTP {status} from {url}, asked to wait {wait:g}s")
         pacer.slow_down(self.delay, wait)
         with pacer:
             with self._lock:
@@ -376,9 +380,9 @@ class Http:
                 self._by_book[book]["live"] += 1
             retry, body, *_ = self.fetch(url)
         if retry == RATE_LIMITED:
-            raise FetchError(f"rate-limited: HTTP {retry} from {url}, again after backing off")
+            raise RateLimited(f"rate-limited: HTTP {retry} from {url}, again after backing off")
         if retry == REFUSED:
-            raise FetchError(f"refused: HTTP {retry} from {url} (blocked, or off a US connection)")
+            raise Refused(f"refused: HTTP {retry} from {url} (blocked, or off a US connection)")
         return retry, body  # anything else is judged like a first answer
 
     def _tick(self, book: str):

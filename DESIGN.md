@@ -81,7 +81,7 @@ Combining more than one of these flags is an error.
 ## Output
 
 - **Ranked legs**, per platform: sorted by `p × m`, with edge vs. a reference slip's per-leg break-even
-  (default: the slip with the lowest break-even; `--ref-slip`). Edge = `p − break-even / m`, so edges compare across platforms. Same-game legs are flagged, not hidden.
+  (default: the slip with the lowest break-even; `--ref-slip`). Edge = `p − break-even / m`, so edges compare across platforms. (On a base table's Flex the leg's break-even is solved beside legs that just break even, as a miss pays too; legs are ranked to match.) Same-game legs are flagged, not hidden.
   Break-even is computed for a cash entry (with boost applied if given), since bonus EV is never negative.
 - **Best slips**: every type and size the platform offers is evaluated (one leg per game, ≤ 1 promo leg);
   a summary of the top slip per type/size, sorted by EV. `--type`, `--size` filter.
@@ -89,9 +89,9 @@ Combining more than one of these flags is an error.
 
 ### Slip construction
 
-On a base table's Flex, a miss still pays by the hits' multipliers, so ranking by `p × m` isn't enough: the 18 legs
-worth most (and enough games to fill the largest size) are a shortlist, and every slip they make is tried. Tests hold it
-to within 0.01 of stake of brute force on 9 games.
+On a base table's Flex, a miss still pays by the hits' multipliers, so ranking by `p × m` isn't enough. With a slip's
+other legs fixed, a leg brings it `hit × p·m + miss × (1 − p)`, so from several starts each leg is swapped for the best
+there is until nothing improves. Tests hold it to brute force on 9 games, long shots included.
 
 Everywhere else, slip EV is symmetric and non-decreasing in every leg's `p × m`, so the optimal N-leg slip is the
 top N of the per-game best legs by it. (When Sleeper's payout cap bites, the EV shown is right but another slip could

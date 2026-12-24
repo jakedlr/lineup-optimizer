@@ -53,7 +53,8 @@ screen.
    couldn't be read, or had nothing to price, comes last and says why; the others still show their results.
 5. **Open a platform** by its row: its promos, its board, **Best Slips**, **Top Legs** and anything **Unpriced**. The
    best one is open after a run unless you chose another. On a phone it takes the overview's place, with
-   *All platforms* to go back. The open platform is in the address (`#sleeper`), so reload and the back button work.
+   *All platforms* to go back. A platform added in an update stays off if you'd already saved your own choice of
+   platforms: switch it on in *Run settings*. The open platform is in the address (`#sleeper`), so reload and the back button work.
 
 **Boards fetch themselves.** Every run fetches each platform's board first (or reuses one fetched in the last
 minute), and opening the page fetches PrizePicks' if there's none yet or it's over 30 minutes old, for picking promo
@@ -139,6 +140,7 @@ board is more than 30 minutes old.
 - **Estimated** (Underdog): winners share a pool, so a win can pay less than the app shows. EV counts 95% of it. That
   figure is a guess, and a few points' difference can turn a profitable slip into a losing one: see `payout_factor`
   under [Configuration files](#configuration-files).
+  Underdog's edges are against a pick that pays 1x, adjusted for each pick's own modifier.
 - **Matchup**: the two teams in the pick's game, listed alphabetically (e.g. `CHI vs NE`), so it
   doesn't show which team is home. Best slips show it too, alongside the sport.
 - **Books**: each book's probability. *books differ* flags a gap of 3 percentage points or more.

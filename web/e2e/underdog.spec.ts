@@ -33,3 +33,13 @@ for (const [width, height] of [[1440, 900], [700, 900], [390, 844], [320, 700]])
     expect(await fits()).toBe(true)
   })
 }
+
+test('the pill keeps its shape on the open row', async ({ page }) => {
+  await page.goto('/')
+  await run(page)
+  const row = page.getByRole('region', { name: 'Overview' }).getByRole('link').filter({ hasText: 'Underdog' })
+  await row.click()
+  await expect(row).toHaveAttribute('aria-current', 'true')
+  const colour = (l: typeof row) => l.evaluate((e) => getComputedStyle(e).backgroundColor)
+  expect(await colour(row.getByText('Estimated'))).not.toBe(await colour(row))
+})

@@ -717,14 +717,21 @@ of what its app shows.
       figures, to the last digit the app prints
 - [x] A Flex that misses pays only its hits' modifiers; the payout factor scales EV, is read from
       `underdog_payouts.json`, and a bad one is refused by name
-- [x] Best Flex slips are within 0.01 of stake of brute force on 9 games
+- [x] Best Flex slips equal brute force on 9 games, long shots included
 - [x] Underdog's board is read from its public feed; prediction markets, live lines and empty ones are dropped, and
       promo lines are listed unpriced
 - [x] The overview and the detail say "Estimated" in words, on a desktop and a phone, and the CLI does too
 - [x] Ten props match the user's app for line and modifier (eight NHL and three NBA, 2026-12-23)
-- [ ] Review done, fixes in a second commit
+- [x] Review done, fixes in a second commit
 
 **Notes**
+- The review found no wrong slip EV, but eight other problems, each fixed. A mistyped `underdog_payouts.json` took down the
+  whole page: a payouts file that can't be used now fails its own platform only. The Flex search, a shortlist at first, missed up
+  to 0.09 of stake with long shots about: it now swaps legs until nothing improves. Edges against a Flex were up to 2 points
+  off for modifiers far from 1, as a missed pick still pays.
+- One league's failed request no longer costs the whole board; the platform's warnings name it. A refusal, or being told
+  twice to slow down, still ends the fetch.
+- An alert about a platform other than PrizePicks names it, and says "estimated". Choosing between platforms is Sprint 17.
 - Live check, 2026-12-23, next 48 hours, Underdog alone: 562 legs (338 NBA, 224 NFL), best Flex 4 at +5.6% and Standard 3 at
   +5.0%. Both lean on the payout factor: they break even at 0.90, so if Underdog pays 10% under what it shows they lose.
 - NFL lines were never compared with the app itself, unlike NBA and NHL. Against the sportsbooks they fit: 224 lines had an

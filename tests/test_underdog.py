@@ -143,8 +143,21 @@ def test_a_refusal_ends_the_fetch_and_is_never_retried(tmp_path):
     assert feed.asked[-1] == "NBA" and feed.asked.count("NBA") == 1
 
 
-@pytest.mark.parametrize("body", [b"<html>checking your browser</html>", [], {"error": "no"},
-                                  {**EMPTY, "over_under_lines": [{"options": None}]}])
-def test_an_answer_that_is_not_its_lines_is_a_failed_fetch(tmp_path, body):
-    with pytest.raises(FetchError):
-        board(tmp_path, Feed(NHL=(200, body)))
+@pytest.mark.parametrize("answer", [(500, b""), (404, b""), (200, b"<html>checking your browser</html>"), (200, []),
+                                    (200, {"error": "no"}), (200, {**EMPTY, "over_under_lines": [{"options": None}]})])
+def test_a_league_that_cannot_be_read_leaves_the_others(tmp_path, cfg, answer):
+    payload = board(tmp_path, Feed(NHL=answer))
+    assert {l.sport for l in parsed(payload, cfg)} == {"NFL", "NBA"}
+    assert list(payload["missing"]) == ["NHL"] and payload["missing"]["NHL"]
+
+
+def test_a_board_with_no_league_readable_is_a_failed_fetch(tmp_path):
+    with pytest.raises(FetchError, match="HTTP 500"):
+        board(tmp_path, Feed(**{league: (500, b"") for league in underdog.LEAGUES}))
+
+
+def test_being_told_to_slow_down_twice_ends_the_fetch(tmp_path):
+    feed = Feed(NBA=(429, b""))
+    with pytest.raises(FetchError, match="rate-limited"):
+        board(tmp_path, feed)
+    assert feed.asked[-1] == "NBA"

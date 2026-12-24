@@ -88,6 +88,12 @@ describe('Overview rows', () => {
     expect(detail('Sleeper')).not.toHaveTextContent('Estimated')
   })
 
+  it("gives an estimated platform's bar as a pick's that pays 1x", async () => {
+    await ran(platforms([{}, { estimated: true, payout_factor: 0.95, ref_slip: { type: 'flex', name: 'Flex', size: 6, break_even: 0.5437 } }]))
+    await goTo('#sleeper')
+    expect(detail('Sleeper')).toHaveTextContent('clear the Flex 6 break-even: 54.4% at 1x')
+  })
+
   it('marks an estimated platform, and a promo its EV counts on', async () => {
     await ran(platforms([{ promo: 'bonus' }, { estimated: true }]))
     expect(within(rows()[0]).getByText('Estimated')).toBeInTheDocument()

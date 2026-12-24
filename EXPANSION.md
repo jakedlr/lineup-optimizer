@@ -364,8 +364,8 @@ devig still applies: take each side's lowest `p`, then compare `p × m`.
 Underdog's Flex tables it gave up 0.41–0.50 of stake on average, so this is the most important engine change.
 - **Fixed table:** unchanged.
 - **All legs must hit:** best leg per game by `p × m`, then the top N. This is exact.
-- **Flex on a base table:** ranking by `p × m` alone lost up to 0.12 of stake. Shortlist the top 18 legs by `p × m`,
-  then try every combination with one leg per game. A shortlist of 12 lost at most 0.03.
+- **Flex on a base table:** ranking by `p × m` alone lost up to 0.12 of stake, and a shortlist of the top 18 up to 0.09
+  with long shots about. Swap legs one at a time from several starts instead; it matched brute force (Sprint 15).
 - **Sleeper Flex:** also the top N by `p × m`, and exact: legs are independent, so the average payout is a sum of products of
   `p × m`. Only a slip that passes the payout cap can be beaten by another; its EV still counts the cap.
 - **Every platform:** at most one leg per game and one promo leg per slip, as today. That already satisfies "at least
@@ -377,7 +377,7 @@ Underdog's Flex tables it gave up 0.41–0.50 of stake on average, so this is th
 |---|---|
 | Fixed table | the reference slip's, as today |
 | Per-pick | `1 / (m × f^(1/n))`, with n the reference slip's size and f what that size pays over the product |
-| On a base table | the reference slip's break-even `/ m` |
+| On a base table | Standard: the reference slip's break-even `/ m`. Flex: solved beside legs that just break even, since a miss still pays |
 
 Useful check values, all-hit: PrizePicks Power 57.74 / 55.03 / 56.23 / 54.93 / 54.66%; Underdog Standard before the
 payout factor 53.45 / 53.58 / 53.73 / 54.93 / 55.29%. With the 0.95 factor

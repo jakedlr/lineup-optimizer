@@ -57,7 +57,8 @@ export interface PlatformReport {
   promo: string | null
   /** Leagues of the run this platform isn't read for, and why. */
   left_out: Record<string, string>
-  /** The slip edges are against: `break_even` is what a pick must be worth, so a leg's own is that over its multiplier. */
+  /** The slip edges are against: `break_even` is what a pick must be worth, so a leg's own is that over its multiplier (on
+   * Underdog, whose Flex pays for a miss too, a little off that; the engine's edges count it). */
   ref_slip: { type: 'power' | 'flex'; name: string; size: number; break_even: number } | null
   legs: Leg[]
   slips: Slip[]

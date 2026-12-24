@@ -10,7 +10,7 @@ from datetime import datetime
 
 from ..matching import Config
 from ..models import PlatformLine, PromoLeg
-from .http import FetchError, Http, ask, feed_shape, in_window, number, parse_time
+from .http import FetchError, Http, RateLimited, Refused, ask, feed_shape, in_window, number, parse_time
 
 LINES = "https://api.underdogfantasy.com/v1/over_under_lines?sport_id={league}"
 LEAGUES = ("NFL", "NBA", "NHL", "MLB")
@@ -67,14 +67,23 @@ def _league(answer: dict, league: str) -> tuple[list[dict], dict[str, dict]]:
 
 
 def fetch_raw(http: Http) -> bytes:
-    """The fresh board as it is saved. Raises FetchError."""
-    board: dict = {"platform": "underdog", "lines": [], "games": {}}
+    """The fresh board as it is saved. A league that can't be read is left out and named in `missing`. Raises
+    FetchError when none can, and at once when Underdog refuses or asks to slow down again (ADR 0005)."""
+    board: dict = {"platform": "underdog", "lines": [], "games": {}, "missing": {}}
     for league in LEAGUES:
-        answer = ask(http, LINES.format(league=league), dict)
-        with feed_shape():
-            lines, games = _league(answer, league)
+        try:
+            answer = ask(http, LINES.format(league=league), dict)
+            with feed_shape():
+                lines, games = _league(answer, league)
+        except (Refused, RateLimited):
+            raise
+        except FetchError as e:
+            board["missing"][league] = str(e)
+            continue
         board["lines"] += lines
         board["games"].update(games)
+    if len(board["missing"]) == len(LEAGUES):
+        raise FetchError("; ".join(dict.fromkeys(board["missing"].values())))
     return json.dumps(board).encode()
 
 

@@ -232,7 +232,7 @@ export function SettingsPlaceholder() {
         <div className="leagues">
           <span>Platforms</span>
           <div className="chips">
-            {[0, 1].map((i) => (
+            {[0, 1, 2].map((i) => (
               <span key={i} className="ph ph-chip" data-wide="" />
             ))}
           </div>

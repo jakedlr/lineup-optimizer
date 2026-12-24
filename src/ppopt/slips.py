@@ -6,15 +6,17 @@ on average is a sum of products of its legs' worths. The one exception is a slip
 cap: its EV counts the cap, but a slip of shorter shots may beat it.
 
 A Flex on a base table (Underdog) is different: a miss still pays, by the multipliers of the picks that hit, so how a
-leg's worth splits into probability and multiplier matters. There the top legs by worth are a shortlist, and every slip
-they make is tried: within 0.01 of the stake of the best there is. Promo legs are handled by also trying each promo
+leg's worth splits into probability and multiplier matters. There slips are improved a leg at a time from
+several starts, which finds the best there is on every board tried against brute force. Promo legs are handled by also trying each promo
 leg alongside the best non-promo legs from other games.
 """
 
-from .models import Leg, Slip
-from .payouts import BaseTable, FixedTable, PerPick, add_pick
+import math
 
-SHORTLIST = 18  # legs a base table's Flex is searched over
+from .models import Leg, Slip
+from .payouts import BaseTable, FixedTable, PerPick
+
+MISS_WEIGHTS = (0.0, 0.1, 0.2, 0.3, 0.45, 0.6)  # where a base table's Flex search starts: how much a miss counts
 
 
 def _best_per_game(legs: list[Leg], exclude_game: str | None = None) -> list[Leg]:
@@ -27,36 +29,39 @@ def _best_per_game(legs: list[Leg], exclude_game: str | None = None) -> list[Leg
     return sorted(best.values(), key=lambda l: l.worth, reverse=True)
 
 
-def _search(legs: list[Leg], model: BaseTable, slip_type: str, sizes: list[int]) -> dict[int, list[Leg]]:
-    """{size: the best slip of that size the shortlist makes}, one leg per game. The shortlist is the legs worth most,
-    and enough games' best legs to fill the largest size."""
-    ranked = sorted(legs, key=lambda l: l.worth, reverse=True)
-    shortlist = ranked[:SHORTLIST]
-    shortlist += [l for l in _best_per_game(legs)[:max(sizes)] if not any(l is s for s in shortlist)]
-    best: dict[int, tuple[float, list[Leg]]] = {}
+def _search(legs: list[Leg], model: BaseTable, slip_type: str, size: int) -> list[Leg]:
+    """The best slip of this size that swapping legs finds, one leg per game. With the others fixed, a leg counts by
+    hit x worth + miss x (1 - p), so each start is the top of the per-game best legs under one weight for a miss, and
+    each leg in turn is swapped for the best there is until none improves the slip."""
+    by_game: dict[str, list[Leg]] = {}
+    for leg in legs:
+        by_game.setdefault(leg.game_id, []).append(leg)
+    if len(by_game) < size:
+        return []
 
-    def extend(start: int, chosen: list[Leg], sums: list[float]):
-        size = len(chosen)
-        if size in sizes:
-            back = model.back(slip_type, sums)
-            if size not in best or back > best[size][0]:
-                best[size] = (back, chosen)
-        if size == max(sizes):
-            return
-        games = {l.game_id for l in chosen}
-        for i in range(start, len(shortlist)):
-            if (leg := shortlist[i]).game_id not in games:
-                extend(i + 1, [*chosen, leg], add_pick(sums, leg.prob, leg.multiplier))
+    def picks(chosen):
+        return [(l.prob, l.multiplier) for l in chosen]
 
-    extend(0, [], [1.0])
-    return {size: chosen for size, (_, chosen) in best.items()}
+    best, best_ev = [], -math.inf
+    for weight in MISS_WEIGHTS:
+        def score(leg: Leg, hit: float = 1.0, miss: float = weight) -> float:
+            return hit * leg.worth + miss * (1 - leg.prob)
 
-
-def _searched(legs, model, slip_type: str, sizes: list[int]) -> dict[int, list[Leg]]:
-    """What the search finds, where ranking legs by worth isn't enough."""
-    if not (isinstance(model, BaseTable) and slip_type == "flex" and sizes):
-        return {}
-    return _search([l for l in legs if not l.promo], model, slip_type, sizes)
+        chosen = sorted((max(g, key=score) for g in by_game.values()), key=score, reverse=True)[:size]
+        ev, improved = model.ev(picks(chosen), slip_type, 1)[1], True
+        while improved:
+            improved = False
+            for i in range(size):
+                others = chosen[:i] + chosen[i + 1:]
+                hit, miss = model.slopes(slip_type, picks(others))
+                games = {l.game_id for l in others}
+                swap = max((l for l in legs if l.game_id not in games), key=lambda l: score(l, hit, miss))
+                swapped = [*others, swap]
+                if (now := model.ev(picks(swapped), slip_type, 1)[1]) > ev + 1e-12:
+                    chosen, ev, improved = [*chosen[:i], swap, *chosen[i + 1:]], now, True
+        if ev > best_ev:
+            best, best_ev = chosen, ev
+    return sorted(best, key=lambda l: l.worth, reverse=True)
 
 
 def best_slip(
@@ -67,20 +72,16 @@ def best_slip(
     stake: float,
     bonus: bool = False,
     boost: float | None = None,
-    searched: dict[int, list[Leg]] | None = None,
 ) -> Slip | None:
-    """Highest-EV slip of this type and size under the payout model, or None if too few games. `searched` is what
-    `_searched` found, when it already looked at every size at once."""
+    """Highest-EV slip of this type and size under the payout model, or None if too few games."""
     regular = [l for l in legs if not l.promo]
 
     candidates = [_best_per_game(regular)[:size]]
     for promo in (l for l in legs if l.promo):
         candidates.append([promo] + _best_per_game(regular, exclude_game=promo.game_id)[: size - 1])
 
-    if searched is None:
-        searched = _searched(legs, model, slip_type, [size])
-    if size in searched:
-        candidates.append(searched[size])
+    if isinstance(model, BaseTable) and slip_type == "flex":
+        candidates.append(_search(regular, model, slip_type, size))
 
     best = None
     for chosen in candidates:
@@ -112,10 +113,10 @@ def best_slips(
             continue
         if bonus and slip_type == "flex":
             continue
-        wanted = [size for size in by_size if not sizes or size in sizes]
-        searched = _searched(legs, model, slip_type, wanted)
-        for size in wanted:
-            slip = best_slip(legs, model, slip_type, size, stake, bonus=bonus, boost=boost, searched=searched)
+        for size in by_size:
+            if sizes and size not in sizes:
+                continue
+            slip = best_slip(legs, model, slip_type, size, stake, bonus=bonus, boost=boost)
             if slip:
                 slips.append(slip)
     return sorted(slips, key=lambda s: s.ev, reverse=True)

@@ -3,6 +3,7 @@
 import argparse
 import copy
 import json
+import logging
 import re
 import sys
 import time
@@ -19,6 +20,8 @@ from .slips import best_slips
 from .sources import draftkings, fanduel, prizepicks, sleeper, underdog  # noqa: F401 - reached through their platforms
 from .sources.http import FetchError, Http
 from .sources.platforms import ADAPTERS, Platform, load_platforms
+
+log = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parents[2]
 SPORTS = ["NFL", "NBA", "NHL", "MLB"]
@@ -209,8 +212,6 @@ def run(args: argparse.Namespace, root: Path, payload: dict, markets: list, now:
         except PromoError as e:
             warnings.append(f"skipped {promo.promo_type} promo {promo.player}: {e}")
 
-    legs.sort(key=lambda l: l.worth, reverse=True)
-
     # Edge reference: a cash entry (boost applied); bonus mode is Power-only.
     slip_types = ["power"] if args.bonus else list(table)
     if args.ref_slip and args.ref_slip[1] in table.get(args.ref_slip[0], {}):
@@ -222,10 +223,12 @@ def run(args: argparse.Namespace, root: Path, payload: dict, markets: list, now:
         )
     ref_be = model.break_even(ref_type, ref_size, args.boost)
 
+    legs.sort(key=lambda l: model.leg_value(ref_type, ref_size, l.prob, l.multiplier), reverse=True)
+
     seen_games, leg_rows = set(), []
     for leg in legs:
         row = _leg_dict(leg, cfg)
-        row["edge"] = leg.prob - ref_be / leg.multiplier
+        row["edge"] = leg.prob - model.leg_break_even(ref_type, ref_size, leg.multiplier, args.boost)
         row["same_game"] = leg.game_id in seen_games
         seen_games.add(leg.game_id)
         leg_rows.append(row)
@@ -356,6 +359,9 @@ def report_for(args, root: Path, boards: dict[str, Board], http: Http, now: date
     needs: dict = {}
     for platform in platforms:
         board, own = boards[platform.id], _args_for(args, platform)
+        if platform.problem and not (platform.id == "prizepicks" and args.payouts):
+            entries[platform.id] = _entry(platform, "failed", platform.problem)
+            continue
         if board.failed:
             entries[platform.id] = _entry(platform, "failed", board.failed)
             continue
@@ -371,6 +377,9 @@ def report_for(args, root: Path, boards: dict[str, Board], http: Http, now: date
             entries[platform.id] = _entry(platform, "nothing_priced", _nothing_to_price(platform, args))
             continue
         parsed[platform.id] = (lines, promos)
+        if lines and not any(cfg.stats.get(s, {}).get(platform.id) for s in {l.sport for l in lines}):
+            board.warnings.append(f"stats.json has no {platform.name} stats for these leagues; a copy in config/ may be "
+                                  "from an older version")
         for game, stats in board_needs([*lines, *used_promos, *own_manual]).items():
             needs.setdefault(game, set()).update(stats)
     if not parsed:
@@ -398,9 +407,16 @@ def report_for(args, root: Path, boards: dict[str, Board], http: Http, now: date
                 if len(platforms) == 1:
                     raise
                 entries[platform.id] = _entry(platform, "failed", str(e))
+            except Exception as e:  # noqa: BLE001 - a bug met on one platform's lines fails that platform only
+                if len(platforms) == 1:
+                    raise
+                log.exception("couldn't price %s", platform.name)
+                entries[platform.id] = _entry(platform, "failed", f"it couldn't be priced ({type(e).__name__}: {e})")
         entry = entries[platform.id]
         entry["board"] = board.info
-        entry["warnings"] = board.warnings + entry["warnings"]
+        missing = (board.payload or {}).get("missing") or {}  # leagues its fetch had to leave out
+        entry["warnings"] = [*board.warnings, *(f"{platform.name}'s {s} lines couldn't be fetched ({why})"
+                                                for s, why in missing.items() if s in args.sports), *entry["warnings"]]
         entry["left_out"] = {s: why for s, why in platform.adapter.LEFT_OUT.items() if s in args.sports}
     if len(platforms) > 1 and all(e["status"] == "failed" for e in entries.values()):
         raise UserError(_reasons(entries[p.id] for p in platforms))
@@ -491,7 +507,7 @@ def _format_platform(entry: dict, top: int, verbose: bool) -> list[str]:
     pays = any(row["multiplier"] != 1 for row in entry["legs"])
     if ref := entry["ref_slip"]:
         be = _pct(ref["break_even"]).strip()
-        out.append(f"Edge vs {ref['name']} {ref['size']} break-even {be} per leg" + (", over what it pays" if pays else ""))
+        out.append(f"Edge vs {ref['name']} {ref['size']} break-even {be} per leg" + (" that pays 1x" if pays and entry["estimated"] else ", over what it pays" if pays else ""))
     if entry["legs"]:
         out += ["", f"TOP LEGS ({min(top, len(entry['legs']))} of {len(entry['legs'])})",
                 f"{'#':>3}  {'Prob':>6}  {'Edge':>6}  " + (f"{'Pays':>5}  " if pays else "") +

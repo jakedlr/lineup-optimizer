@@ -34,16 +34,39 @@ class Platform:
     adapter: ModuleType
     slip_names: dict[str, str] = field(default_factory=dict)  # {"power" | "flex": the platform's own name for it}
     promos: bool = False  # whether a run can price promos on it
+    problem: str = ""  # why its payouts file can't be used: it can't be priced, but the other platforms can
 
     def payout_model_at(self, root: str | Path, file: str | Path | None = None) -> FixedTable | PerPick | BaseTable:
         """Its payout model, from its payouts file (or `file` instead)."""
         return PAYOUT_MODELS[self.payout_model](file or config_file(root, self.payouts))
 
+    def slips(self, root: str | Path) -> list[tuple[str, int]]:
+        """The slips it offers, as (slip type, size): none when its payouts file can't be used."""
+        return [] if self.problem else [(t, n) for t, sizes in self.payout_model_at(root).table.items() for n in sizes]
+
     def offers(self, root: str | Path, slip_type: str, size: int, file: str | Path | None = None) -> bool:
+        if self.problem and file is None:
+            return False
         return size in self.payout_model_at(root, file).table.get(slip_type, {})
 
     def slip_name(self, slip_type: str) -> str:
         return self.slip_names.get(slip_type, slip_type.title())
+
+
+def _payouts_problem(payout_model: str, path: Path) -> str:
+    """Why a payouts file can't be used, or "". Every slip it lists must have a break-even."""
+    try:
+        model = PAYOUT_MODELS[payout_model](path)
+        slips = [(t, n) for t, sizes in model.table.items() for n in sizes]
+        if not slips:
+            return "it has no payouts"
+        for slip_type, size in slips:
+            model.break_even(slip_type, size)
+            if not model.table[slip_type][size]:
+                return f"{slip_type} {size} has no payouts"
+    except (ValueError, TypeError, AttributeError, KeyError, ZeroDivisionError) as e:
+        return str(e) if isinstance(e, ValueError) else f"it isn't laid out like the built-in one ({type(e).__name__}: {e})"
+    return ""
 
 
 def load_platforms(root: str | Path) -> dict[str, Platform]:
@@ -69,15 +92,12 @@ def load_platforms(root: str | Path) -> dict[str, Platform]:
             raise ValueError(f"platforms.json: {pid}'s payouts must name a file")
         if not config_file(root, entry["payouts"]).is_file():
             raise ValueError(f"platforms.json: {pid}'s payouts file {entry['payouts']} doesn't exist")
-        if entry["payout_model"] == "base_table":  # its payout factor is there to be edited
-            try:
-                load_base_table(config_file(root, entry["payouts"]))
-            except ValueError as e:
-                raise ValueError(f"{entry['payouts']}: {e}") from e
         if pid not in ADAPTERS:
             raise ValueError(f"platforms.json: {pid} has no board reader")
+        problem = _payouts_problem(entry["payout_model"], config_file(root, entry["payouts"]))
         platforms[pid] = Platform(pid, *(entry[f] for f in _REQUIRED), adapter=ADAPTERS[pid],
-                                  slip_names=entry.get("slip_names", {}), promos=entry.get("promos", pid == "prizepicks") is True)  # a file from before `promos`
+                                  slip_names=entry.get("slip_names", {}), promos=entry.get("promos", pid == "prizepicks") is True,  # a file from before `promos`
+                                  problem=problem and f"{entry['payouts']} can't be used: {problem}")
     if "prizepicks" not in platforms:
         raise ValueError("platforms.json: no entry for prizepicks")
     return platforms

@@ -285,7 +285,7 @@ def test_an_edited_payout_factor_is_used_and_a_bad_one_is_named(tmp_path):
     better, usual = (entry(underdog_alone(r), "underdog") for r in (root, ROOT))
     assert better["payout_factor"] == 1.0 and better["slips"][0]["ev_pct"] > usual["slips"][0]["ev_pct"]
     (root / "config" / "underdog_payouts.json").write_text(json.dumps({**raw, "payout_factor": "most"}))
-    with pytest.raises(cli.UserError, match="underdog_payouts.json: payout_factor needs a number above 0"):
+    with pytest.raises(cli.UserError, match="underdog_payouts.json can't be used: payout_factor needs a number above 0"):
         underdog_alone(root)
 
 
@@ -293,3 +293,52 @@ def test_the_command_line_says_underdog_is_estimated():
     text = cli.format_report(underdog_alone(), 25, False)
     assert "=== UNDERDOG | estimated" in text
     assert "Estimated: Underdog pays winners from a shared pool; EV counts 95% of the payout it shows" in text
+
+
+def test_underdogs_legs_are_ranked_and_split_by_the_same_break_even():
+    args = cli.parse_args(["--platform", "underdog", "--ref-slip", "flex3"])
+    payload = underdog_payload()
+    payload["lines"][0]["options"] = [{"side": "over", "modifier": "1.24", "status": "active"}]  # 44%: worth 0.5456
+    payload["lines"][1]["options"] = [{"side": "over", "modifier": "1.092", "status": "active"}]  # 50%: worth 0.546
+    legs = entry(cli.report_for(args, ROOT, {"underdog": cli.Board(payload)}, None, NOW,
+                                collect=lambda *a: (sleeper_markets(), [])), "underdog")["legs"]
+    assert legs[0]["player"] == "Dee Troit"  # worth a hair less, but it's likelier to miss, and a miss still pays
+    clears = [leg["edge"] >= 0 for leg in legs]
+    assert clears == sorted(clears, reverse=True)
+
+
+def test_a_bug_in_pricing_one_platform_leaves_the_others_priced(monkeypatch):
+    run = cli.run
+
+    def broken(args, root, payload, markets, now, parsed, platform):
+        if platform.id == "sleeper":
+            raise ZeroDivisionError("oops")
+        return run(args, root, payload, markets, now, parsed, platform)
+
+    monkeypatch.setattr(cli, "run", broken)
+    report = price(boards())
+    assert entry(report, "prizepicks")["status"] == "ok"
+    assert entry(report, "sleeper")["status"] == "failed" and "ZeroDivisionError" in entry(report, "sleeper")["reason"]
+
+
+def test_an_older_stats_file_without_a_platforms_stats_is_named(tmp_path):
+    stats = json.loads((ROOT / "stats.json").read_text())
+    for league in stats.values():
+        if isinstance(league, dict):
+            league.pop("underdog", None)
+    [warning] = entry(price_underdog_and_prizepicks(root_with_overrides(tmp_path, stats=stats)), "underdog")["warnings"]
+    assert "stats.json has no Underdog stats" in warning
+    assert entry(price_underdog_and_prizepicks(ROOT), "underdog")["warnings"] == []
+
+
+def price_underdog_and_prizepicks(root):
+    args = cli.parse_args(["--platform", "prizepicks", "--platform", "underdog"])
+    found = {"prizepicks": cli.Board(pp_payload()), "underdog": cli.Board(underdog_payload())}
+    return cli.report_for(args, root, found, None, NOW, collect=lambda *a: ([*pp_markets(), *sleeper_markets()], []))
+
+
+def test_a_league_missing_from_the_board_is_said_only_when_asked_for():
+    board = cli.Board({**underdog_payload(), "missing": {"MLB": "HTTP 500", "NBA": "HTTP 502"}})
+    args = cli.parse_args(["--platform", "underdog", "--sports", "NBA,NFL"])
+    report = cli.report_for(args, ROOT, {"underdog": board}, None, NOW, collect=lambda *a: (sleeper_markets(), []))
+    assert entry(report, "underdog")["warnings"] == ["Underdog's NBA lines couldn't be fetched (HTTP 502)"]

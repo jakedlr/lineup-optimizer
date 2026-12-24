@@ -79,11 +79,14 @@ def leg_line(n: int, leg: dict) -> str:
     return text + f" · {leg['promo_type']}" if leg["promo_type"] else text  # feed promos are named, "promo" at least
 
 
-def alert_legs(report: dict) -> list[dict]:
-    """The legs an alert is about: one platform's, as only they make a slip. PrizePicks' when the run priced it, else
-    the first platform's that has any."""
+def alert_platform(report: dict) -> tuple[list[dict], str]:
+    """The legs an alert is about, and how it names their platform: one platform's, as only they make a slip.
+    PrizePicks' (which goes without saying) when the run priced it, else the first platform's that has any."""
     entries = sorted(report["platforms"], key=lambda e: e["id"] != "prizepicks")
-    return next((e["legs"] for e in entries if e["legs"]), [])
+    found = next((e for e in entries if e["legs"]), None)
+    if found is None or found["id"] == "prizepicks":
+        return (found["legs"] if found else []), ""
+    return found["legs"], found["name"] + (", estimated" if found.get("estimated") else "")
 
 
 def compose(outcome: dict, tiers: dict, previous: dict, at: datetime) -> tuple[Alert, dict]:
@@ -104,7 +107,7 @@ def compose(outcome: dict, tiers: dict, previous: dict, at: datetime) -> tuple[A
             return Alert(4, f"AUTO RUNS OFF · board fetch failed · {time}", outcome["error"]), dict(previous)
         return Alert(QUIET, f"{time} · run failed", outcome["error"]), dict(previous)
 
-    legs = alert_legs(outcome["report"])
+    legs, named = alert_platform(outcome["report"])
     sets = {}
     for name, _ in TIERS:
         tier = tiers[name]
@@ -119,6 +122,8 @@ def compose(outcome: dict, tiers: dict, previous: dict, at: datetime) -> tuple[A
     changed = [(name, priority) for name, priority in met if set(sets[name]) - set(previous.get(name) or ())]
     shown = best_per_game(legs)[:TOP]
     body = "\n".join(leg_line(n, leg) for n, leg in enumerate(shown, 1)) or "No legs were priced."
+    if named:
+        body = f"{named}\n{body}"
     if changed:
         name, priority = changed[0]
         title = f"{name.upper()} · {headline(name)}"

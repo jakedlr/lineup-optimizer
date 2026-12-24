@@ -146,8 +146,10 @@ function TopLegs({ entry: report, top }: { entry: PlatformReport; top: number })
   const legs = report.legs.slice(0, top)
   const ref = report.ref_slip
   const pays = paysPerPick(report)
+  // Where a missed Flex pick still pays (Underdog), neither is there one product: its bar is a pick's that pays 1x.
+  const atPar = pays && report.payout_factor != null
   // What clearing the reference slip takes. Where picks pay their own multipliers there's no one probability to beat.
-  const bar = ref && { name: `${slipName(ref)} break-even`, at: pays ? `prob × pays of ${ref.break_even.toFixed(3)}` : pct(ref.break_even) }
+  const bar = ref && { name: `${slipName(ref)} break-even`, at: atPar ? `${pct(ref.break_even)} at 1x` : pays ? `prob × pays of ${ref.break_even.toFixed(3)}` : pct(ref.break_even) }
   // Clears as its edge figure reads: a "0.0%" is break-even, which clears; a leg with no edge doesn't.
   const clears = (l: Leg) => l.edge !== undefined && signOf(l.edge, 1, 100) >= 0
   const firstBelow = legs.findIndex((l) => !clears(l))

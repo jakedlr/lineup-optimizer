@@ -9,16 +9,17 @@ from fastapi.testclient import TestClient
 from ppopt.web import create_app
 from tests.test_auto_runs import MARK, auto_run
 from tests.test_cli import NOW, ROOT, markets, pp, pp_payload
+from tests.test_config_override import root_with_overrides
 from tests.test_run_platforms import entry, sleeper_markets, sleeper_payload, underdog_payload
 from tests.test_web import NDJSON, feed, feed_down, saved_board, stream, upload
 
 BOTH = {"platforms": ["prizepicks", "sleeper"]}
 
 
-def app(tmp_path, collect=None, **feeds):
+def app(tmp_path, collect=None, root=ROOT, **feeds):
     feeds = {"prizepicks": feed(), "sleeper": feed(sleeper_payload()), "underdog": feed(underdog_payload()), **feeds}
     collect = collect or (lambda *a: ([*markets(), *sleeper_markets()], []))
-    return TestClient(create_app(static_dir=tmp_path, data_dir=tmp_path / "data", root=ROOT, collect=collect,
+    return TestClient(create_app(static_dir=tmp_path, data_dir=tmp_path / "data", root=root, collect=collect,
                                  now=lambda: NOW, fetch_boards=feeds, clock=lambda: MARK - 100))
 
 
@@ -194,3 +195,31 @@ def test_a_run_over_all_three_names_them_and_marks_underdog_estimated(tmp_path):
     report = client.get("/api/report/latest").json()["report"]
     assert [(p["id"], p["status"], p["estimated"]) for p in report["platforms"]] == [
         ("prizepicks", "ok", False), ("sleeper", "ok", False), ("underdog", "ok", True)]
+
+
+ALL = ["prizepicks", "sleeper", "underdog"]
+
+
+@pytest.mark.parametrize("text", [
+    '{"payout_factor": "0.9"}', '{"payout_factor": 0.9}', "[]", "{oops", '{"payout_factor": 0.9, "power": {"2": 3.5}}',
+    '{"payout_factor": 0.9, "power": {"2": {"2": "3.5x"}}}', '{"payout_factor": 0.9, "power": {"2": {}}}',
+])
+def test_a_payout_file_that_cannot_be_used_fails_its_own_platform_only(tmp_path, text):
+    root = root_with_overrides(tmp_path)
+    (root / "config" / "underdog_payouts.json").write_text(text)
+    client = app(tmp_path, root=root)
+    offered = {p["id"]: p["ref_slips"] for p in client.get("/api/options").json()["platforms"]}
+    assert offered["underdog"] == [] and offered["prizepicks"]
+    report = client.post("/api/run", json={"platforms": ALL}).json()
+    assert [p["status"] for p in report["platforms"]] == ["ok", "ok", "failed"]
+    assert "underdog_payouts.json" in entry(report, "underdog")["reason"]
+
+
+def test_auto_runs_never_configured_cover_just_the_platforms_an_older_file_lists(tmp_path):
+    platforms = json.loads((ROOT / "platforms.json").read_text())
+    del platforms["underdog"]
+    client = app(tmp_path, root=root_with_overrides(tmp_path, platforms=platforms))
+    assert client.get("/api/settings").json()["platforms"] == ["prizepicks", "sleeper"]
+    auto_run(client)
+    latest = client.get("/api/report/latest").json()
+    assert [p["id"] for p in latest["report"]["platforms"]] == ["prizepicks", "sleeper"]

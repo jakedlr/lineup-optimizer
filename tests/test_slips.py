@@ -175,8 +175,8 @@ def test_a_per_pick_slip_matches_brute_force_on_nine_games(seed, slip_type, size
 UNDERDOG = load_base_table(Path(__file__).resolve().parents[1] / "underdog_payouts.json")
 
 
-def _underdog_board(rng, games, per_game):
-    return [paying(f"g{g}", p := rng.uniform(0.3, 0.68), min(4.0, max(0.6, rng.gauss(0.54, 0.02) / p)), f"p{g}-{i}")
+def _underdog_board(rng, games, per_game, least=0.3):
+    return [paying(f"g{g}", p := rng.uniform(least, 0.68), max(0.6, rng.gauss(0.54, 0.02) / p), f"p{g}-{i}")
             for g in range(games) for i in range(per_game)]
 
 
@@ -188,14 +188,15 @@ def _brute_best(legs, model, slip_type, size):
                for games in itertools.combinations(by_game.values(), size) for chosen in itertools.product(*games))
 
 
-@pytest.mark.parametrize("seed", range(6))
+@pytest.mark.parametrize("least", [0.3, 0.05], ids=["usual picks", "long shots, to 10x and more"])
+@pytest.mark.parametrize("seed", range(5))
 @pytest.mark.parametrize("slip_type, size", [("power", 3), ("flex", 3), ("flex", 4), ("flex", 5), ("flex", 6)])
-def test_a_base_table_slip_is_within_a_cent_a_dollar_of_brute_force_on_nine_games(seed, slip_type, size):
-    legs = _underdog_board(random.Random(seed), 9, 3)
+def test_a_base_table_slip_matches_brute_force_on_nine_games(seed, slip_type, size, least):
+    legs = _underdog_board(random.Random(seed), 9, 3, least)
     slip = best_slip_under(legs, UNDERDOG, slip_type, size, 1)
     assert len({l.game_id for l in slip.legs}) == size
     lost = _brute_best(legs, UNDERDOG, slip_type, size) - slip.ev_pct
-    assert lost == pytest.approx(0, abs=1e-9 if slip_type == "power" else 0.01)
+    assert lost == pytest.approx(0, abs=1e-9)
 
 
 def test_a_flex_reaches_every_game_when_one_game_has_most_of_the_best_legs():

@@ -5,6 +5,8 @@ What a slip pays depends on its platform's payout model: `FixedTable`, `PerPick`
   ev(picks, slip_type, stake, bonus, boost)   (EV in dollars, EV as a fraction of stake); picks are (win probability,
                                               pick multiplier) pairs
   break_even(slip_type, size, boost)          what each pick must be worth (probability x multiplier) for zero EV
+  leg_break_even(slip_type, size, m, boost)   the win probability at which a pick with multiplier m breaks even
+  leg_value(slip_type, size, p, m)            what legs are ranked by: more is better for such a slip
   cap(slip_type, multipliers)                 the cap on what such a slip pays, when it could pay more
   payout_factor                               the share of the payout shown that EV counts on, where nothing is
                                               guaranteed; None where the payout shown is what a win pays
@@ -92,10 +94,20 @@ def break_even(tiers: dict[int, float], size: int, boost: float | None = None) -
     return (lo + hi) / 2
 
 
-class FixedTable:
-    """Pays by size and number of hits (PrizePicks)."""
+class _ByWorth:
+    """Where a pick counts only by its worth, its win probability times its multiplier."""
 
     payout_factor = None
+
+    def leg_break_even(self, slip_type: str, size: int, m: float, boost: float | None = None) -> float:
+        return self.break_even(slip_type, size, boost) / m
+
+    def leg_value(self, slip_type: str, size: int, p: float, m: float) -> float:
+        return p * m
+
+
+class FixedTable(_ByWorth):
+    """Pays by size and number of hits (PrizePicks)."""
 
     def __init__(self, table: dict[str, dict[int, dict[int, float]]]):
         self.table = table
@@ -123,11 +135,9 @@ def _sums_of_products(values) -> list[float]:
     return sums
 
 
-class PerPick:
+class PerPick(_ByWorth):
     """Pays by the multipliers of the picks that hit (Sleeper). The entry is spread over combinations of the picks:
     `table[slip_type][size]` weights each size of combination, and one made only of hits pays its product."""
-
-    payout_factor = None
 
     def __init__(self, table: dict[str, dict[int, dict[int, float]]], caps: dict[str, float]):
         self.table, self.caps = table, caps
@@ -172,14 +182,9 @@ def hit_worths(picks) -> list[float]:
     every such outcome."""
     sums = [1.0]
     for p, m in picks:
-        sums = add_pick(sums, p, m)
+        miss, worth = 1 - p, p * m
+        sums = [a * miss + b * worth for a, b in zip([*sums, 0.0], [0.0, *sums])]
     return sums
-
-
-def add_pick(sums: list[float], p: float, m: float) -> list[float]:
-    """`hit_worths` with one more pick."""
-    miss, worth = 1 - p, p * m
-    return [a * miss + b * worth for a, b in zip([*sums, 0.0], [0.0, *sums])]
 
 
 class BaseTable:
@@ -197,14 +202,31 @@ class BaseTable:
     def cap(self, slip_type: str, multipliers) -> float | None:
         return None
 
-    def back(self, slip_type: str, sums: list[float]) -> float:
-        """What a slip pays on average, as a multiple of its stake, given its picks' `hit_worths`."""
-        return self.payout_factor * sum(pays * sums[k] for k, pays in self.table[slip_type][len(sums) - 1].items())
+    def slopes(self, slip_type: str, others) -> tuple[float, float]:
+        """(hit, miss) for the pick that joins these others: with it, the slip pays back
+        hit x (its probability x its multiplier) + miss x (1 - its probability), on average, per unit staked."""
+        pays, sums = self.table[slip_type][len(others) + 1], hit_worths(others)
+        return (self.payout_factor * sum(pays.get(k + 1, 0.0) * s for k, s in enumerate(sums)),
+                self.payout_factor * sum(pays.get(k, 0.0) * s for k, s in enumerate(sums)))
+
+    def _beside_even_legs(self, slip_type: str, size: int) -> tuple[float, float]:
+        return self.slopes(slip_type, [(self.break_even(slip_type, size), 1.0)] * (size - 1))
+
+    def leg_break_even(self, slip_type: str, size: int, m: float, boost: float | None = None) -> float:
+        """Beside legs that just break even. More than 1 when even a certain hit pays too little."""
+        hit, miss = self._beside_even_legs(slip_type, size)
+        return (1 - miss) / (hit * m - miss) if hit * m > 1 else max(1.0, 1 / (hit * m)) + 1e-9
+
+    def leg_value(self, slip_type: str, size: int, p: float, m: float) -> float:
+        hit, miss = self._beside_even_legs(slip_type, size)
+        return hit * p * m + miss * (1 - p)
 
     def ev(self, picks, slip_type: str, stake: float, bonus: bool = False, boost: float | None = None):
         if bonus or boost is not None:
             raise ValueError("promos aren't priced on platforms that pay by the pick yet")
-        share = self.back(slip_type, hit_worths(picks)) - 1
+        sums = hit_worths(picks)
+        pays = self.table[slip_type][len(picks)]
+        share = self.payout_factor * sum(m * sums[k] for k, m in pays.items()) - 1
         return stake * share, share
 
     def break_even(self, slip_type: str, size: int, boost: float | None = None) -> float:
@@ -213,9 +235,10 @@ class BaseTable:
 
 def load_base_table(path: str | Path) -> BaseTable:
     """A base table and its payout factor (underdog_payouts.json) as a payout model."""
-    factor = json.loads(Path(path).read_text()).get("payout_factor")
-    if type(factor) not in (int, float) or not factor > 0:
-        raise ValueError("payout_factor needs a number above 0")
+    raw = json.loads(Path(path).read_text())
+    factor = raw.get("payout_factor") if isinstance(raw, dict) else None
+    if type(factor) not in (int, float) or not 0 < factor <= 2:
+        raise ValueError("payout_factor needs a number above 0 and at most 2 (0.95 means 95%)")
     return BaseTable(load_payouts(path), float(factor))
 
 

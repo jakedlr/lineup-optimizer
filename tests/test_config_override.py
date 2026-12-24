@@ -7,7 +7,7 @@ from ppopt.matching import Config, config_file
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = ["payouts.json", "books.json", "stats.json", "teams.json", "aliases.json",
-         "platforms.json", "sleeper_payouts.json"]
+         "platforms.json", "sleeper_payouts.json", "underdog_payouts.json"]
 
 
 def root_with_overrides(tmp_path, **overrides):

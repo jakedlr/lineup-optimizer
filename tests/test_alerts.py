@@ -447,3 +447,12 @@ def test_the_real_transport_raises_os_error_when_nothing_answers():
         port = s.getsockname()[1]
     with pytest.raises(SendFailed, match=r"^couldn't reach http://127\.0\.0\.1:\d+ \(.*refused.*\)$"):
         alerts.publish(ALERT, f"http://127.0.0.1:{port}", "t", "", alerts.urllib_transport)
+
+
+def test_an_alert_about_another_platform_names_it_and_says_when_its_edges_are_estimated():
+    report = ran(*HIGH4)["report"]
+    [found] = report["platforms"]
+    alert, _ = compose({"report": {**report, "platforms": [
+        {**found, "id": "prizepicks", "name": "PrizePicks", "estimated": False, "legs": []},
+        {**found, "id": "underdog", "name": "Underdog", "estimated": True}]}})
+    assert alert.body.startswith("Underdog, estimated\n1. ")

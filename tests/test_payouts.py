@@ -236,3 +236,21 @@ def test_what_an_underdog_pick_needs_to_break_even():
     for slip_type, size in (("power", 5), ("flex", 3), ("flex", 6), ("flex", 8)):
         worth = model.break_even(slip_type, size)
         assert model.ev([(worth, 1.0)] * size, slip_type, 10)[0] == pytest.approx(0, abs=1e-6)
+
+
+@pytest.mark.parametrize("modifier", [0.6, 0.9, 1.0, 1.06, 1.5, 4.0])
+@pytest.mark.parametrize("slip_type, size", [("power", 3), ("flex", 3), ("flex", 6)])
+def test_a_legs_break_even_is_where_it_leaves_an_even_slip_even(slip_type, size, modifier):
+    model = underdog()
+    even = model.break_even(slip_type, size)
+    needed = model.leg_break_even(slip_type, size, modifier)
+    if needed <= 1:
+        others = [(even, 1.0)] * (size - 1)
+        assert model.ev([*others, (needed, modifier)], slip_type, 10)[0] == pytest.approx(0, abs=1e-9)
+        assert model.leg_value(slip_type, size, needed, modifier) == pytest.approx(1)
+
+
+def test_a_payout_factor_typed_as_a_percentage_is_refused(tmp_path):
+    (tmp_path / "mine.json").write_text(json.dumps({**json.loads(UNDERDOG.read_text()), "payout_factor": 95}))
+    with pytest.raises(ValueError, match="0.95 means 95%"):
+        load_base_table(tmp_path / "mine.json")

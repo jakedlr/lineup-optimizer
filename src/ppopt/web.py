@@ -328,8 +328,7 @@ def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None
     @app.get("/api/options")
     def options() -> dict:
         known = platforms()
-        slips = {p.id: {(t, n) for t, sizes in p.payout_model_at(root).table.items() for n in sizes}
-                 for p in known.values()}
+        slips = {p.id: set(p.slips(root)) for p in known.values()}
 
         def listed(offered) -> list[str]:
             return [f"{t}{n}" for t, n in sorted(offered, key=lambda slip: (slip[0] != "power", slip[1]))]
@@ -370,13 +369,16 @@ def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None
         chosen = [p for p in known if p in (settings.platforms or known)]
         return settings.model_copy(update={"platforms": chosen or known})
 
+    def unsaved_settings() -> SavedSettings:
+        return every_platform(SavedSettings(**{**default_settings(), "platforms": None}))
+
     def saved_settings() -> SavedSettings | None:
         saved = stored_settings()[0]
         return saved and every_platform(saved)
 
     def settings_view(saved: SavedSettings | None, updated_at: str | None) -> dict:
         if saved is None:
-            return {**default_settings(), "saved": False, "updated_at": None}
+            return {**unsaved_settings().model_dump(), "saved": False, "updated_at": None}
         return {**every_platform(saved).model_dump(), "saved": True, "updated_at": updated_at}
 
     def save_settings(settings: SavedSettings) -> dict:
@@ -400,7 +402,7 @@ def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None
     def patch_settings(patch: SettingsPatch) -> dict:
         """Change some of the run settings, keeping the rest as saved (or the defaults, when never saved)."""
         with settings_lock:
-            base = (saved_settings() or SavedSettings(**default_settings())).model_dump()
+            base = (saved_settings() or unsaved_settings()).model_dump()
             # Each field was checked as it arrived, and the base is valid, so the merge is too.
             return save_settings(SavedSettings(**{**base, **patch.changes()}))
 
@@ -679,7 +681,7 @@ def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None
         failed; when none can, auto runs switch off."""
         if not auto_on():
             return False
-        saved = saved_settings() or SavedSettings(**default_settings())
+        saved = saved_settings() or unsaved_settings()
         priced = run_work(RunSettings(**saved.model_dump()).apply(cli.parse_args([])), fallback=False)
         switched_off = False
 

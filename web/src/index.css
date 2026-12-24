@@ -433,6 +433,7 @@ input[type='search']::-webkit-search-cancel-button { filter: grayscale(1) bright
   align-items: center; gap: 4px 16px; min-height: 52px; padding: 10px 20px; color: inherit; text-decoration: none;
 }
 .overview-row[aria-current] { background: var(--raised); }
+.overview-row[aria-current] .badge { background: var(--surface); } /* the row is the pill's own grey */
 .overview-row:active { background: var(--selected); }
 .overview-row:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; border-radius: var(--radius-card); }
 .o-name { font-weight: 500; }
