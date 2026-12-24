@@ -17,11 +17,11 @@ BOTH = {"platforms": ["prizepicks", "sleeper"]}
 EVERY = {"platforms": ["prizepicks", "sleeper", "underdog"]}
 
 
-def app(tmp_path, collect=None, root=ROOT, **feeds):
+def app(tmp_path, collect=None, root=ROOT, ntfy=None, **feeds):
     feeds = {"prizepicks": feed(), "sleeper": feed(sleeper_payload()), "underdog": feed(underdog_payload()), **feeds}
     collect = collect or (lambda *a: ([*markets(), *sleeper_markets()], []))
     return TestClient(create_app(static_dir=tmp_path, data_dir=tmp_path / "data", root=root, collect=collect,
-                                 now=lambda: NOW, fetch_boards=feeds, clock=lambda: MARK - 100))
+                                 now=lambda: NOW, fetch_boards=feeds, clock=lambda: MARK - 100, ntfy_http=ntfy))
 
 
 def test_one_run_prices_both_platforms_and_asks_for_odds_once(tmp_path):
@@ -168,6 +168,40 @@ def test_every_platform_failing_switches_auto_runs_off_naming_each(tmp_path):
     auto = client.get("/api/status").json()["auto"]
     assert auto["enabled"] is False
     assert "HTTP 503" in auto["off_reason"] and "HTTP 429" in auto["off_reason"]
+
+
+class Ntfy:
+    """Stands in for ntfy, keeping what it was sent."""
+
+    def __init__(self):
+        self.sent = []
+
+    def __call__(self, method, url, headers, body, timeout):
+        self.sent.append((headers["Priority"], body.decode()))
+        return 200, b"{}"
+
+
+def test_every_platform_failing_alerts_once_at_priority_4_naming_each(tmp_path):
+    ntfy = Ntfy()
+    client = app(tmp_path, ntfy=ntfy, prizepicks=feed_down("HTTP 429"), sleeper=feed_down("HTTP 503"),
+                 underdog=feed_down("HTTP 502"))
+    client.patch("/api/alerts", json={"topic": "pp-1"})
+    auto_run(client)
+    [(priority, body)] = ntfy.sent
+    assert priority == "4" and all(why in body for why in ("HTTP 429", "HTTP 503", "HTTP 502"))
+
+
+def test_an_alert_names_the_platform_of_each_leg(tmp_path):
+    ntfy = Ntfy()
+    client = app(tmp_path, ntfy=ntfy)
+    client.patch("/api/alerts", json={"topic": "pp-1"})
+    auto_run(client)
+    [(_, body)] = ntfy.sent
+    # Embiid's 35.5 is on all three boards; it's listed once, on one of them.
+    assert body.count("Joel Embiid") == 1
+    assert all(any(f" · {name}" in line for name in ("PrizePicks", "Sleeper", "Underdog (estimated)"))
+               for line in body.splitlines())
+    assert "Sleeper" in body or "Underdog" in body
 
 
 # --- data from before there were platforms --------------------------------------------------------

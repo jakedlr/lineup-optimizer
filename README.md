@@ -79,10 +79,12 @@ says why. The page always opens on the latest run's report, labelled *Auto run �
 **Phone alerts.** Install the [ntfy](https://ntfy.sh) app, open **Phone alerts**, press *Random* for a
 hard-to-guess topic (anyone who knows a public topic's name can read and post to it), and subscribe to
 it in the app (*Send test* checks it arrives). Every auto run then pushes its six best legs (one per
-game) to your phone: PrizePicks' legs when it has any, otherwise the next platform's. It's loud only when it matters: **High** (priority 4, default 3+ games with a leg at
-+1.0% edge or better) or **Medium** (priority 3, +0.5%), each adjustable and switchable; otherwise,
-or when a tier has no new leg since its last alert, it arrives silently at priority 1. A board
-fetch that fails, switching auto runs off, alerts at priority 4. *Check* says whether a topic looks
+game) to your phone, each on the platform where its edge is best, by name. It's loud only when it matters: **High**
+(priority 4, default 3+ games with a leg at +1.0% edge or better) or **Medium** (priority 3, +0.5%), each adjustable and
+switchable. Legs count towards a tier one platform at a time, since a slip lives on one, and the title says which:
+`HIGH · 4 legs on Sleeper ≥ +1.0% · 14:15`. The legs listed may be on another platform, where they're better still: the
+app has each platform's own list. When no tier is met, or no platform has a new leg since its last alert, it arrives
+silently at priority 1. When no platform's board can be fetched, switching auto runs off, it alerts at priority 4. *Check* says whether a topic looks
 unused, has recent messages, or is reserved; *Server and token* points at a self-hosted or protected
 topic and sets the time zone of alert titles (the browser's, at first).
 

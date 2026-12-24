@@ -51,10 +51,10 @@ _Avoid_: projections, slate
 
 **Auto run**: A run the app starts by itself on the quarter hour (:00, :15, :30, :45) while *auto runs* are switched on, whether or not the page is open. When every platform's board fetch fails, auto runs switch off.
 
-**Alert**: The push an auto run sends to the user's phone through ntfy when it ends, carrying a priority, a title and the six best legs, each on the platform where its edge is best. Only auto runs send alerts; manual runs raise only a run notification.
+**Alert**: The push an auto run sends to the user's phone through ntfy when it ends, carrying a priority, a title and the six best legs, one per game, each on the platform where its edge is best. Only auto runs send alerts; manual runs raise only a run notification.
 _Avoid_: push, ping
 
-**Alert tier**: A level an alert can be sent at, met when enough legs reach its edge threshold: *medium* (ntfy priority 3) or *high* (priority 4). Each can be switched off. An auto run meeting neither, or meeting a tier with no qualifying leg that wasn't in its last alert delivered to the same topic, alerts at priority 1: legs dropping out (their games started) leave a tier unchanged.
+**Alert tier**: A level an alert can be sent at, met when enough legs on one **platform** reach its edge threshold: *medium* (ntfy priority 3) or *high* (priority 4). Each can be switched off. An auto run meeting neither, or meeting a tier with no qualifying leg that platform didn't have at the last alert delivered to the same topic, alerts at priority 1: legs dropping out (their games started) leave a tier unchanged.
 
 **Qualifying leg**: A leg whose edge meets an alert tier's threshold. At most one per game and one **promo leg** count, and only legs on the same platform count together, so a count of qualifying legs is a slip that could be played.
 

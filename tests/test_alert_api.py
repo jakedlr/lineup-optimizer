@@ -256,13 +256,13 @@ def test_an_auto_run_sends_its_alert_and_keeps_how_it_went(tmp_path):
     client.patch("/api/alerts", json={"topic": "pp-1", "timezone": "America/New_York", **ONE_LEG})
     auto_run(client)
     alert = alerted(client)
-    assert alert == {"sent": True, "priority": 4, "title": "HIGH · 1 leg ≥ +1.0% · 15:00", "error": None}
+    assert alert == {"sent": True, "priority": 4, "title": "HIGH · 1 leg on PrizePicks ≥ +1.0% · 15:00", "error": None}
     (sent,) = ntfy.requests
     assert sent["url"] == "https://ntfy.sh/pp-1" and sent["headers"]["Priority"] == "4"
     assert title(sent) == alert["title"], "19:00 UTC is 15:00 in New York in October"
     assert sent["body"].decode().splitlines() == [
-        "1. Caleb Williams O 215.5 Pass Yards · NFL CHI vs NE · +14.9% (69.1%) · taco",
-        "2. Joel Embiid O 35.5 Pts+Rebs+Asts · NBA CLE vs PHI · −1.1% (53.1%)",
+        "1. Caleb Williams O 215.5 Pass Yards · NFL CHI vs NE · +14.9% (69.1%) · PrizePicks · taco",
+        "2. Joel Embiid O 35.5 Pts+Rebs+Asts · NBA CLE vs PHI · −1.1% (53.1%) · PrizePicks",
     ]
     latest = client.get("/api/report/latest").json()
     assert latest["alert"] == alert and "report" in latest
@@ -274,7 +274,7 @@ def test_an_alert_title_tells_the_time_in_utc_while_no_time_zone_is_set(tmp_path
     client = make(tmp_path)
     client.patch("/api/alerts", json={"topic": "pp-1", **ONE_LEG})
     auto_run(client)
-    assert alerted(client)["title"] == "HIGH · 1 leg ≥ +1.0% · 19:00"
+    assert alerted(client)["title"] == "HIGH · 1 leg on PrizePicks ≥ +1.0% · 19:00"
 
 
 def next_auto_run(client, tmp_path=None):
@@ -312,7 +312,7 @@ def test_the_same_legs_next_time_alert_at_priority_1(tmp_path):
     second.app.state.scheduler.tick(MARK + 1)
     wait_for(lambda: second.get("/api/status").json()["latest"]["id"] != first_id)
     alert = alerted(second)
-    assert alert == {"sent": True, "priority": 1, "title": "HIGH, unchanged · 1 leg ≥ +1.0% · 19:00", "error": None}
+    assert alert == {"sent": True, "priority": 1, "title": "HIGH, unchanged · 1 leg on PrizePicks ≥ +1.0% · 19:00", "error": None}
 
 
 def test_an_alert_that_was_not_delivered_is_tried_again_at_its_tier(tmp_path):
@@ -321,7 +321,7 @@ def test_an_alert_that_was_not_delivered_is_tried_again_at_its_tier(tmp_path):
     client.patch("/api/alerts", json={"topic": "pp-1", **ONE_LEG})
     auto_run(client)
     alert = alerted(client)
-    assert alert == {"sent": False, "priority": 4, "title": "HIGH · 1 leg ≥ +1.0% · 19:00",
+    assert alert == {"sent": False, "priority": 4, "title": "HIGH · 1 leg on PrizePicks ≥ +1.0% · 19:00",
                      "error": "couldn't reach https://ntfy.sh ([Errno 111] Connection refused)"}
     assert client.get("/api/status").json()["auto"]["enabled"] is True, "auto runs go on"
     up = Transport()
@@ -428,7 +428,7 @@ def test_an_alert_whose_sending_breaks_is_kept_with_what_it_would_have_said(tmp_
     client.patch("/api/alerts", json={"topic": "pp-1", **ONE_LEG})
     auto_run(client)
     alert = alerted(client)
-    assert alert == {"sent": False, "priority": 4, "title": "HIGH · 1 leg ≥ +1.0% · 19:00",
+    assert alert == {"sent": False, "priority": 4, "title": "HIGH · 1 leg on PrizePicks ≥ +1.0% · 19:00",
                      "error": "the app failed (ValueError: bad header)"}
     assert "the auto run's alert failed" in caplog.text
     assert not (tmp_path / "data" / "alerts_state.json").exists(), "not delivered, so not remembered"

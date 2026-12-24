@@ -75,67 +75,80 @@ def qualifying(legs: list[dict], tier: dict) -> list[str]:
     return sorted(identity(leg) for leg in best_per_game(legs) if round(leg["edge"] * 100, 6) >= tier["edge"])
 
 
-def leg_line(n: int, leg: dict) -> str:
+def on(platform: dict) -> str:
+    """How an alert names a report's platform: an estimated one is always called that."""
+    return platform["name"] + (" (estimated)" if platform["estimated"] else "")
+
+
+def leg_line(n: int, leg: dict, platform: dict) -> str:
     side = "O" if leg["side"] == "over" else "U"
     text = (f"{n}. {leg['player']} {side} {leg['line']:g} {leg['stat_label']} · {leg['sport']} {leg['matchup']} · "
-            f"{pct(leg['edge'])} ({leg['prob'] * 100:.1f}%)")
+            f"{pct(leg['edge'])} ({leg['prob'] * 100:.1f}%) · {on(platform)}")
     return text + f" · {leg['promo_type']}" if leg["promo_type"] else text  # feed promos are named, "promo" at least
 
 
-def alert_platform(report: dict) -> tuple[list[dict], str]:
-    """The legs an alert is about, and how it names their platform: one platform's, as only they make a slip.
-    PrizePicks' (which goes without saying) when the run priced it, else the first platform's that has any."""
-    entries = sorted(report["platforms"], key=lambda e: e["id"] != "prizepicks")
-    found = next((e for e in entries if e["legs"]), None)
-    if found is None or found["id"] == "prizepicks":
-        return (found["legs"] if found else []), ""
-    return found["legs"], found["name"] + (", estimated" if found.get("estimated") else "")
+def best_anywhere(platforms: list[dict]) -> list[tuple[dict, dict]]:
+    """Each game's best-edge leg on any platform, with that platform, best first: so a leg several platforms offer is
+    there once, where its edge is best. Equal edges go to a platform that isn't estimated, then to the report's order."""
+    best: dict[str, tuple[dict, dict]] = {}
+    for platform in sorted(platforms, key=lambda p: p["estimated"]):
+        for leg in best_per_game(platform["legs"]):
+            if leg["game"] not in best or leg["edge"] > best[leg["game"]][0]["edge"]:
+                best[leg["game"]] = (leg, platform)
+    return sorted(best.values(), key=lambda found: found[0]["edge"], reverse=True)
 
 
 def compose(outcome: dict, tiers: dict, previous: dict, at: datetime) -> tuple[Alert, dict]:
     """The alert for an auto run's recorded `outcome` ("report" or "error", and "switched_off"), and each tier's
     qualifying legs to remember for the next one. `tiers` is {"medium"|"high": {enabled, edge, legs}}, `previous`
-    what the last alert remembered ({tier: identities or None}), `at` the run's start in the user's zone.
+    what the last alert remembered ({tier: {platform id: identities}}), `at` the run's start in the user's zone.
 
-    A tier is met when enough games' best legs clear its bar. It has changed when one of those legs wasn't among the
-    ones it remembers: a leg dropping out (its game started) changes nothing, as there's nothing new to play. The
-    high tier, if met and changed, goes at priority 4; else medium likewise at 3; else priority 1.
+    A platform meets a tier when enough games' best legs on it clear the bar: a slip lives on one platform, so legs on
+    different ones never count together. It has changed when one of those legs wasn't among the ones remembered for
+    that platform: a leg dropping out (its game started) changes nothing, as there's nothing new to play. The high
+    tier, if met and changed on any platform, goes at priority 4, naming those platforms; else medium likewise at 3;
+    else priority 1. A platform whose change at medium the title leaves out is named at the foot of the body.
 
-    Each met tier remembers the legs it has now, not every leg it has alerted for: a leg that dropped out and later
-    comes back counts as new again (its line or price may well have moved meanwhile). A tier not met (or switched
-    off) forgets its legs, so meeting it again alerts. A failed run changes nothing."""
+    Each tier remembers the legs a platform meets it with now, not every leg it has alerted for: a leg that dropped
+    out and later comes back counts as new again (its line or price may well have moved meanwhile). A platform not
+    meeting a tier (or a tier switched off) forgets its legs, so meeting it again alerts. A failed run changes
+    nothing, and nor does a platform that failed, for that platform."""
     time = at.strftime("%H:%M")
     if "error" in outcome:
         if outcome.get("switched_off"):
             return Alert(4, f"AUTO RUNS OFF · board fetch failed · {time}", outcome["error"]), dict(previous)
         return Alert(QUIET, f"{time} · run failed", outcome["error"]), dict(previous)
 
-    legs, named = alert_platform(outcome["report"])
-    sets = {}
+    platforms = {p["id"]: p for p in outcome["report"]["platforms"]}
+    met: dict[str, dict] = {}  # {tier: {platform id: its qualifying legs}}, for the platforms that meet it
     for name, _ in TIERS:
-        tier = tiers[name]
-        found = qualifying(legs, tier) if tier["enabled"] else []
-        sets[name] = found if found and len(found) >= tier["legs"] else None
+        found = {pid: qualifying(p["legs"], tiers[name]) for pid, p in platforms.items()} if tiers[name]["enabled"] else {}
+        met[name] = {pid: legs for pid, legs in found.items() if legs and len(legs) >= tiers[name]["legs"]}
+    changed = {name: {pid: legs for pid, legs in found.items() if set(legs) - set(previous[name].get(pid, ()))}
+               for name, found in met.items()}
+    sets = {name: {**{pid: legs for pid, legs in previous[name].items()
+                      if tiers[name]["enabled"] and pid in platforms and platforms[pid]["status"] == "failed"}, **found}
+            for name, found in met.items()}
 
-    def headline(name: str) -> str:
-        n = len(sets[name])
-        return f"{n} {'leg' if n == 1 else 'legs'} {bar(tiers[name]['edge'])} · {time}"
+    def counts(name: str, found: dict) -> str:
+        """`4 legs on Sleeper, 3 on PrizePicks ≥ +1.0%`, most legs first."""
+        (first, legs), *rest = sorted(found.items(), key=lambda item: -len(item[1]))
+        said = [f"{len(legs)} {'leg' if len(legs) == 1 else 'legs'} on {on(platforms[first])}",
+                *(f"{len(more)} on {on(platforms[pid])}" for pid, more in rest)]
+        return f"{', '.join(said)} {bar(tiers[name]['edge'])}"
 
-    met = [(name, priority) for name, priority in TIERS if sets[name] is not None]
-    changed = [(name, priority) for name, priority in met if set(sets[name]) - set(previous.get(name) or ())]
-    shown = best_per_game(legs)[:TOP]
-    body = "\n".join(leg_line(n, leg) for n, leg in enumerate(shown, 1)) or "No legs were priced."
-    if named:
-        body = f"{named}\n{body}"
-    if changed:
-        name, priority = changed[0]
-        title = f"{name.upper()} · {headline(name)}"
-    elif met:
-        name, priority = met[0][0], QUIET
-        title = f"{name.upper()}, unchanged · {headline(name)}"
+    shown = best_anywhere(list(platforms.values()))[:TOP]
+    body = "\n".join(leg_line(n, *found) for n, found in enumerate(shown, 1)) or "No legs were priced."
+    if loud := next(((name, priority) for name, priority in TIERS if changed[name]), None):
+        name, priority = loud
+        title = f"{name.upper()} · {counts(name, changed[name])} · {time}"
+        if name == "high" and (also := {pid: v for pid, v in changed["medium"].items() if pid not in changed["high"]}):
+            body += f"\nAlso medium: {counts('medium', also)}"
+    elif repeat := next((name for name, _ in TIERS if met[name]), None):
+        priority, title = QUIET, f"{repeat.upper()}, unchanged · {counts(repeat, met[repeat])} · {time}"
     else:
         priority = QUIET
-        title = f"{time} · best {pct(shown[0]['edge'])}" if shown else f"{time} · no legs priced"
+        title = f"{time} · best {pct(shown[0][0]['edge'])} on {on(shown[0][1])}" if shown else f"{time} · no legs priced"
     return Alert(priority, title, body), sets
 
 
@@ -145,12 +158,14 @@ def memory(sets: dict, server: str, topic: str) -> dict:
 
 
 def remembered(stored, server: str, topic: str) -> dict:
-    """Each tier's remembered legs ({tier: identities or None}), from what `memory` saved, for alerts going to
+    """Each tier's remembered legs ({tier: {platform id: identities}}), from what `memory` saved, for alerts going to
     `server` and `topic`. What was saved for anywhere else (another topic or server, or a memory that doesn't say
-    where, from before it did) is nothing: the first alert somewhere new is never taken for a repeat."""
+    where, or which platform, from before it did) is nothing: the first alert somewhere new is never taken for a
+    repeat."""
     if not isinstance(stored, dict) or stored.get("server") != server or stored.get("topic") != topic:
-        return {name: None for name, _ in TIERS}
-    return {name: v if isinstance(v := stored.get(name), list) else None for name, _ in TIERS}
+        stored = {}
+    return {name: {pid: legs for pid, legs in found.items() if isinstance(legs, list)}
+            if isinstance(found := stored.get(name), dict) else {} for name, _ in TIERS}
 
 
 # --- sending ------------------------------------------------------------------------------------

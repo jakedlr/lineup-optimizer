@@ -133,8 +133,8 @@ describe('Random', () => {
 
 describe('wording', () => {
   it("says what a tier is met by, and what's off", () => {
-    expect(tierSummary({ enabled: true, edge: '1.0', legs: '3' })).toBe('3 or more games with a leg ≥ +1.0%')
-    expect(tierSummary({ enabled: true, edge: '2.5', legs: '1' })).toBe('1 game with a leg ≥ +2.5%')
+    expect(tierSummary({ enabled: true, edge: '1.0', legs: '3' })).toBe('3 or more games with a leg ≥ +1.0% on one platform')
+    expect(tierSummary({ enabled: true, edge: '2.5', legs: '1' })).toBe('1 game with a leg ≥ +2.5% on one platform')
     expect(tierSummary({ enabled: false, edge: '1.0', legs: '3' })).toBe('Off')
     expect(tierSummary({ enabled: true, edge: '', legs: '3' })).toBeNull()
   })

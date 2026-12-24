@@ -215,9 +215,9 @@ describe('Phone alerts panel', () => {
     expect(within(high).getByText('priority 4')).toBeInTheDocument()
     expect(within(high).getByLabelText('Edge')).toHaveValue(1)
     expect(within(high).getByLabelText('Qualifying legs')).toHaveValue(3)
-    expect(within(high).getByText('3 or more games with a leg ≥ +1.0%')).toBeInTheDocument()
+    expect(within(high).getByText('3 or more games with a leg ≥ +1.0% on one platform')).toBeInTheDocument()
     expect(within(tier('Medium')).getByText('priority 3')).toBeInTheDocument()
-    expect(within(tier('Medium')).getByText('3 or more games with a leg ≥ +0.5%')).toBeInTheDocument()
+    expect(within(tier('Medium')).getByText('3 or more games with a leg ≥ +0.5% on one platform')).toBeInTheDocument()
     expect(within(high).getByText('%')).toBeInTheDocument() // the edge is in %, as the report reads it
     expect(within(high).queryByText('pts')).not.toBeInTheDocument()
     expect(within(high).queryByText('+')).not.toBeInTheDocument() // a lone + read as a stepper

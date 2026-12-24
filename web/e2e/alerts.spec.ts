@@ -1,5 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test'
-import { boardFile, removeFeed, writeFeed } from './board.ts'
+import { boardFile, removeFeed, SLEEPER_FEED, sleeperBoard, UNDERDOG_FEED, underdogBoard, writeFeed } from './board.ts'
 import { expect, hhmm, test } from './test.ts'
 
 // Alerts (GLOSSARY: Alert, Alert tier, Qualifying leg) go to a stand-in ntfy server (web/e2e/fake-ntfy.py), which the
@@ -73,8 +73,8 @@ test('an auto run meeting high alerts at priority 4 with its legs; the same legs
   const first = await autoRunAlerted(request)
   const at = hhmm(new Date(first.started_at))
   const [alert] = await published(request)
-  expect(alert).toMatchObject({ method: 'POST', topic, priority: '4', title: `HIGH · 1 leg ≥ +1.0% · ${at}` })
-  expect(alert.body.split('\n')[0]).toMatch(/^1\. .+ · NFL CHI vs NE · \+14\.9% \(\d+\.\d%\) · taco$/)
+  expect(alert).toMatchObject({ method: 'POST', topic, priority: '4', title: `HIGH · 1 leg on PrizePicks ≥ +1.0% · ${at}` })
+  expect(alert.body.split('\n')[0]).toMatch(/^1\. .+ · NFL CHI vs NE · \+14\.9% \(\d+\.\d%\) · PrizePicks · taco$/)
   expect(first.alert).toMatchObject({ sent: true, priority: 4, title: alert.title })
 
   // The page shows the run, then how its alert went, at a later look.
@@ -83,8 +83,24 @@ test('an auto run meeting high alerts at priority 4 with its legs; the same legs
 
   const second = await autoRunAlerted(request)
   const again = (await published(request))[1]
-  expect(again).toMatchObject({ topic, priority: '1', title: `HIGH, unchanged · 1 leg ≥ +1.0% · ${hhmm(new Date(second.started_at))}` })
+  expect(again).toMatchObject({ topic, priority: '1', title: `HIGH, unchanged · 1 leg on PrizePicks ≥ +1.0% · ${hhmm(new Date(second.started_at))}` })
   await expect(page.getByText('Alert sent · priority 1')).toBeVisible({ timeout: 10_000 })
+})
+
+test('with several platforms, the title says where a slip can be played and each leg where it is best', async ({ request }) => {
+  writeFeed(SLEEPER_FEED, sleeperBoard)
+  writeFeed(UNDERDOG_FEED, underdogBoard)
+  const data = { platforms: ['prizepicks', 'sleeper', 'underdog'] }
+  expect((await request.patch('/api/settings', { data })).ok()).toBe(true)
+  await alertsTo(request, topicFor('several'))
+  await autoRunAlerted(request)
+  const [alert] = await published(request)
+  expect(alert.title).toMatch(/^HIGH · .*\d (legs? )?on PrizePicks.* ≥ \+1\.0% · \d\d:\d\d$/)
+  const legs = alert.body.split('\n').filter((line) => /^\d\. /.test(line))
+  expect(legs[0]).toMatch(/ · PrizePicks · taco$/)
+  for (const leg of legs) expect(leg).toMatch(/%\) · (PrizePicks|Sleeper|Underdog \(estimated\))( · taco)?$/)
+  expect(legs.filter((leg) => leg.includes('Joel Embiid'))).toHaveLength(1) // on all three boards
+  expect(legs.some((leg) => / · (Sleeper|Underdog)/.test(leg))).toBe(true)
 })
 
 test('a failed board fetch alerts at priority 4: auto runs are off', async ({ page, request }) => {
@@ -178,7 +194,7 @@ test('the tiers save as they are changed, and warn when medium is set above high
   const alerts = await openPanel(page)
   const high = alerts.getByRole('group', { name: 'High tier' })
   const medium = alerts.getByRole('group', { name: 'Medium tier' })
-  await expect(high.getByText('3 or more games with a leg ≥ +1.0%')).toBeVisible()
+  await expect(high.getByText('3 or more games with a leg ≥ +1.0% on one platform')).toBeVisible()
   await medium.getByLabel('Edge').fill('2.5')
   await expect(alerts.getByText(/medium's edge bar is above high's/i)).toBeVisible()
   await high.getByLabel('Qualifying legs').fill('2')

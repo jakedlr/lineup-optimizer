@@ -214,7 +214,7 @@ export function tierSummary(t: TierForm): string | null {
   const edge = edgeValue(t.edge)
   const legs = legsValue(t.legs)
   if (edge === null || legs === null) return null
-  return `${legs === 1 ? '1 game' : `${legs} or more games`} with a leg ${bar(edge)}`
+  return `${legs === 1 ? '1 game' : `${legs} or more games`} with a leg ${bar(edge)} on one platform`
 }
 
 /** Medium's bar above high's while both are on: medium would rarely sound before high does. */
