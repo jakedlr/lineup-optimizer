@@ -273,3 +273,14 @@ def test_auto_runs_never_configured_cover_just_the_platforms_an_older_file_lists
     auto_run(client)
     latest = client.get("/api/report/latest").json()
     assert [p["id"] for p in latest["report"]["platforms"]] == ["prizepicks", "sleeper"]
+
+
+def test_a_kind_of_promo_a_platform_does_not_list_is_refused_and_not_offered(tmp_path):
+    platforms = json.loads((ROOT / "platforms.json").read_text())
+    del platforms["sleeper"]["promos"]["boost"]
+    (tmp_path / "root").mkdir()
+    client = app(tmp_path, root=root_with_overrides(tmp_path / "root", platforms=platforms))
+    kinds = {p["id"]: p["promo_kinds"] for p in client.get("/api/options").json()["platforms"]}
+    assert kinds["sleeper"] == ["bonus", "legs"] and kinds["underdog"] == ["bonus", "boost", "legs"]
+    r = client.post("/api/run", json={"platforms": ["sleeper"], "promos": {"sleeper": {"boost": 1.25}}})
+    assert r.status_code == 422 and "a boost isn't priced on Sleeper" in r.json()["detail"]

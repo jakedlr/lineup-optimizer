@@ -304,3 +304,14 @@ def test_a_legs_break_even_under_a_boost_leaves_an_even_slip_even(platform, mult
     slip = [(even / usual, usual)] * (size - 1) + [(needed, multiplier)]
     assert model.ev(slip, slip_type, 1, boost=1.25)[1] == pytest.approx(0, abs=1e-9)
     assert model.leg_value(slip_type, size, needed, multiplier, 1.25) == pytest.approx(1)
+
+
+@pytest.mark.parametrize("slip_type, size", [("power", 3), ("flex", 5), ("flex", 8)])
+def test_a_sleeper_promo_picks_break_even_counts_the_size_bonus_its_slip_loses(slip_type, size):
+    even = sleeper().break_even(slip_type, size) / 1.78
+    needed = sleeper().leg_break_even(slip_type, size, 2.05, promo_pick=True)
+    slip = [(even, 1.78)] * (size - 1) + [(needed, 2.05)]
+    assert sleeper().ev(slip, slip_type, 1, promo_pick=True)[1] == pytest.approx(0, abs=1e-9)
+    assert needed > sleeper().leg_break_even(slip_type, size, 2.05)
+    assert sleeper().leg_value(slip_type, size, needed, 2.05, promo_pick=True) == pytest.approx(1)
+    assert sleeper().leg_value(slip_type, size, even, 1.78) == pytest.approx(1)  # on one scale with the others

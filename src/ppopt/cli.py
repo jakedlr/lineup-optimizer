@@ -91,7 +91,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     price.add_argument("--stake", type=_positive, default=10.0, help="entry amount in dollars (default: 10)")
     price.add_argument("--payouts", type=Path, help="alternative payouts.json (PrizePicks)")
 
-    promo = p.add_argument_group("promotions (only one kind per run)")
+    promo = p.add_argument_group("promos (only one kind per run)")
     excl = promo.add_mutually_exclusive_group()
     excl.add_argument("--bonus", action="store_true", help="free/bonus entry: stake is not returned (Power slips only)")
     excl.add_argument("--boost", type=_boost, help="lineup payout boost, e.g. 1.4")
@@ -150,8 +150,8 @@ def _args_for(args, platform: Platform):
         promo = args.promos.get(platform.id, {})
         own.bonus, own.boost = promo.get("bonus", False), promo.get("boost")
         own.promo_legs, own.no_promos = promo.get("promo_legs", []), promo.get("no_promos", False)
-    if not platform.promos:
-        own.bonus, own.boost, own.promo_legs, own.no_promos = False, None, [], True
+    if "legs" not in platform.promos:
+        own.no_promos = True
     return own
 
 
@@ -211,7 +211,7 @@ def run(args: argparse.Namespace, root: Path, payload: dict, markets: list, now:
 
     lines, feed_promos = parsed or platform.adapter.parse(payload, cfg, args.sports, now, args.hours)
     if feed_promos and (args.bonus or args.boost):
-        warnings.append(f"ignored {len(feed_promos)} feed promo line(s): only one promotion is allowed per lineup")
+        warnings.append(f"ignored {len(feed_promos)} feed promo line(s): only one promo is allowed per slip")
         feed_promos = []
     elif args.no_promos:
         feed_promos = []
@@ -241,12 +241,12 @@ def run(args: argparse.Namespace, root: Path, payload: dict, markets: list, now:
         )
     ref_be = model.break_even(ref_type, ref_size, args.boost)
 
-    legs.sort(key=lambda l: model.leg_value(ref_type, ref_size, l.prob, l.multiplier, args.boost), reverse=True)
+    legs.sort(key=lambda l: model.leg_value(ref_type, ref_size, l.prob, l.multiplier, args.boost, l.promo), reverse=True)
 
     seen_games, leg_rows = set(), []
     for leg in legs:
         row = _leg_dict(leg, cfg)
-        row["edge"] = leg.prob - model.leg_break_even(ref_type, ref_size, leg.multiplier, args.boost)
+        row["edge"] = leg.prob - model.leg_break_even(ref_type, ref_size, leg.multiplier, args.boost, leg.promo)
         row["same_game"] = leg.game_id in seen_games
         seen_games.add(leg.game_id)
         leg_rows.append(row)
@@ -258,7 +258,8 @@ def run(args: argparse.Namespace, root: Path, payload: dict, markets: list, now:
 
     for s in slips:
         if cap := model.cap(s.slip_type, [l.multiplier for l in s.legs], any(l.promo for l in s.legs)):
-            warnings.append(f"{platform.slip_name(s.slip_type)} {s.size} pays at most {cap:g}x the stake, "
+            warnings.append(f"{platform.slip_name(s.slip_type)} {s.size} pays at most {cap:g}x the stake"
+                            f"{' before the boost' if args.boost else ''}, "
                             "which its EV counts")
 
     kind = "bonus" if args.bonus else "boost" if args.boost else "legs" if any(l.promo for l in legs) else None
@@ -468,8 +469,8 @@ def load_boards(args, root: Path, http: Http) -> dict[str, Board]:
     promo = args.bonus or args.boost is not None or args.promo_legs
     if promo and len(platforms) > 1:
         raise UserError("a promo applies to one platform: name just that one with --platform")
-    if promo and not platforms[0].promos:
-        raise UserError(f"promos aren't priced on {platforms[0].name} yet")
+    if promo and (refused := platforms[0].refuses(args.bonus, args.boost, args.promo_legs)):
+        raise UserError(refused)
     if args.payouts and "prizepicks" not in args.platforms:
         raise UserError("--payouts is PrizePicks' payout table, and PrizePicks isn't in the run")
     names = " or ".join(p.name for p in platforms)

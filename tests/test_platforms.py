@@ -19,6 +19,8 @@ def test_prizepicks_report_is_what_it_was_before_there_were_platforms(mode, argv
     recorded = json.loads((FIX / "pp_reports.json").read_text())  # by commit b6e395b, on the same board and odds
     report = json.loads(json.dumps(run(argv)))
     assert report.pop("promo_note") == ""  # new since; PrizePicks' promo rules need no note
+    report["warnings"] = [w.replace("one promo is allowed per slip", "one promotion is allowed per lineup")
+                          for w in report["warnings"]]  # reworded since
     assert report == report_by_platform(recorded[mode])["platforms"][0]
 
 

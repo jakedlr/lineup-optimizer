@@ -71,7 +71,7 @@ outcomes (256 at most) instead of through the average payout: a payout `x` (capp
 
 **Sleeper's feed promos** come from `/lines/promos`: `line_discount` is a *free pick* and `over_boost` a *boosted pick*, both on
 the over only and at the multiplier listed; another kind is left out. A slip with a promo pick gets no size bonus: its
-weights are scaled down to add up to 1. That was seen on one Max and Flex with a free pick, and is assumed for the rest.
+weights are scaled down to add up to 1. That was seen on one Max and Flex with a free pick, and is assumed for the rest. A promo leg's edge bears that loss: it's the edge beside usual legs that just break even.
 A board whose promos can't be fetched is priced without them, with a warning.
 
 ### Promo legs
@@ -111,8 +111,9 @@ The same search runs for a boost or a bonus entry wherever picks have multiplier
 legs with the same `p × m` the longer shot is better.
 
 Everywhere else, slip EV is symmetric and non-decreasing in every leg's `p × m`, so the optimal N-leg slip is the
-top N of the per-game best legs by it. (When Sleeper's payout cap bites, the EV shown is right but another slip could
-be slightly better.) With promo legs: evaluate the no-promo slip and, for each promo
+top N of the per-game best legs by it. (When Sleeper's payout cap bites, a slip of shorter
+shots can be better, so the search above runs then too. It came within 5% of the stake of the best on 20 boards of nothing but
+long shots; real slips stay far under the cap.) With promo legs: evaluate the no-promo slip and, for each promo
 leg, the slip that includes it plus the top N−1 per-game best non-promo legs from other games.
 
 ## Code layout

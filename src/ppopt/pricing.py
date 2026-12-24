@@ -100,6 +100,8 @@ def price_promo(
     Per book: use the exact line if offered, otherwise reprice from the book's main
     line (the two-sided line closest to 50/50) via the stat's distribution model.
     """
+    if promo.line % 1 != 0.5:
+        raise PromoError("not a half-point line" if promo.line % 1 else "whole-number line")
     if not any(m.sport == promo.sport and m.teams == promo.teams for m in markets):
         raise PromoError(f"no book odds for game {'/'.join(sorted(promo.teams))} ({promo.sport})")
     candidates = _index(markets, cfg).get((promo.sport, promo.teams, cfg.player_key(promo.player), promo.stat), [])

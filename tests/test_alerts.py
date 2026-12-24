@@ -456,3 +456,9 @@ def test_an_alert_about_another_platform_names_it_and_says_when_its_edges_are_es
         {**found, "id": "prizepicks", "name": "PrizePicks", "estimated": False, "legs": []},
         {**found, "id": "underdog", "name": "Underdog", "estimated": True}]}})
     assert alert.body.startswith("Underdog, estimated\n1. ")
+
+
+def test_one_promo_leg_at_most_counts_towards_a_tier_as_a_slip_holds_one():
+    free = [leg(p, g, 0.4, promo_type="free pick") for p, g in zip("ABC", G)]
+    alert, sets = compose(ran(*free, leg("Usual", G[1], 0.02)))
+    assert sets == NONE and "3." not in alert.body and "Usual" in alert.body

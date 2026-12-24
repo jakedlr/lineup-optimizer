@@ -56,6 +56,6 @@ _Avoid_: push, ping
 
 **Alert tier**: A level an alert can be sent at, met when enough legs reach its edge threshold: *medium* (ntfy priority 3) or *high* (priority 4). Each can be switched off. An auto run meeting neither, or meeting a tier with no qualifying leg that wasn't in its last alert delivered to the same topic, alerts at priority 1: legs dropping out (their games started) leave a tier unchanged.
 
-**Qualifying leg**: A leg whose edge meets an alert tier's threshold. At most one per game counts, and only legs on the same platform count together, so a count of qualifying legs is a slip that could be played.
+**Qualifying leg**: A leg whose edge meets an alert tier's threshold. At most one per game and one **promo leg** count, and only legs on the same platform count together, so a count of qualifying legs is a slip that could be played.
 
 **Run notification**: The alert that a run has ended: a pop-up in the page, and while the tab is in the background, a mark on the tab and (when allowed) a system notification.

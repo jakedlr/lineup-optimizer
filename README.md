@@ -268,7 +268,7 @@ and how to save the board from your browser instead; then pass it with
 | **Sleeper's public feed** | Its lines, pick multipliers and game times, read without an account ([ADR 0005](docs/adr/0005-no-platform-accounts.md)). |
 | **Underdog's public feed** | Its lines, modifiers and game times, read without an account, one request per league. |
 | **PrizePicks partner feed** | The same projections JSON the PrizePicks website uses (line types, allowed sides, promo lines), served from PrizePicks' partner endpoint, which isn't behind the website feed's bot protection ([ADR 0002](docs/adr/0002-board-from-partner-feed.md)). |
-| **argparse** | Standard-library CLI parsing, with built-in support for mutually exclusive options (used for promotions). |
+| **argparse** | Standard-library CLI parsing, with built-in support for mutually exclusive options (used for promos). |
 | **pytest** | Simple tests. All maths was written test-first, and the scrapers are tested against saved real responses in `tests/fixtures/`, so the suite runs offline. |
 | **FastAPI + React (Vite)** | The app: a thin HTTP layer over the same engine as the CLI, and a single page that streams run progress. Shipped as one Docker image ([ADR 0001](docs/adr/0001-web-app-single-container.md)). |
 | **JSON config files** | Payouts, stat names, team names and book markets change over time. Keeping them in editable files means most fixes need no code changes. |
@@ -304,12 +304,12 @@ These are deliberate choices, not oversights:
 - **Boosts multiply the profit.** A boost of X turns payout `m` into `1 + X × (m − 1)`.
   On Flex lineups, only levels paying more than 1x are boosted.
 - **A platform's promo rules may be assumptions.** Sleeper's and Underdog's haven't been checked against a slip, bar one
-  Sleeper free pick, which got no size bonus. They're priced as above and marked *Rule not confirmed*. Sleeper's terms say
+  Sleeper free pick, which got no size bonus. (A promo leg's *edge* there bears the loss of that bonus.) They're priced as above and marked *Rule not confirmed*. Sleeper's terms say
   that what a boost adds, and everything a bonus entry wins, is paid as credit to be played once; EV counts it at face
   value. A run doesn't check an offer's own limits (number of picks, one sport, least payout, largest stake).
 - **Sleeper's feed promos count on the over only**, at the multiplier shown: a *free pick* (a line of 0.5) or a *boosted pick*
   (a higher multiplier). Underdog's promo lines are listed as unpriced: none has been seen to learn from.
-- **One promotion per lineup.** PrizePicks allows one, so `--bonus`, `--boost` and `--promoLeg`
+- **One promo per lineup.** PrizePicks allows one, and the same is taken to go for the others, so `--bonus`, `--boost` and `--promoLeg`
   can't be combined. Feed promos are switched off when `--bonus` or `--boost` is used, and a
   lineup holds at most one promo pick.
 - **Feed promos are on by default.** Taco and other promo lines in a platform's feed are used

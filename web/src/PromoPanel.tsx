@@ -211,7 +211,7 @@ export function PromoPanel({ platform, promotion, onChange, sports, hours, board
             { value: 'bonus', label: 'Bonus entry' },
             { value: 'boost', label: 'Boost' },
             { value: 'legs', label: 'Promo legs' },
-          ]}
+          ].filter((o): o is { value: Promotion['kind']; label: string } => o.value === 'none' || platform.promo_kinds.includes(o.value))}
           onPick={(kind) => set({ kind })}
         />
       </div>

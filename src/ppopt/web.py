@@ -38,7 +38,7 @@ from .pricing import PRICING_METHODS
 from .progress import Progress, raise_first_error
 from .runs import Busy, Runner, Scheduler, next_mark, read_json, read_saved, write_json
 from .sources.http import FetchError, Http
-from .sources.platforms import ADAPTERS, Platform
+from .sources.platforms import ADAPTERS, PROMO_KINDS, Platform
 
 log = logging.getLogger(__name__)
 REPO = Path(__file__).resolve().parents[2]
@@ -150,7 +150,7 @@ Platforms = Annotated[list[PlatformId], Field(min_length=1)]
 
 
 class SavedSettings(BaseModel):
-    """The run settings every run starts from (GLOSSARY: Run settings), saved whole. Promotions and fresh odds are
+    """The run settings every run starts from (GLOSSARY: Run settings), saved whole. Promos and fresh odds are
     per run and never part of them."""
 
     model_config = ConfigDict(extra="forbid")
@@ -339,7 +339,8 @@ def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None
             "defaults": {**default_settings(), "platforms": list(known)},
             # promo_notes: what to say beside a kind of promo whose rule isn't confirmed, or that pays credit.
             # app_url: where to save a board by hand when the fetch fails, null where it can't be.
-            "platforms": [{"id": p.id, "name": p.name, "slip_names": p.slip_names, "promos": bool(p.promos), "feed_promos": p.adapter.FEED_PROMOS,
+            "platforms": [{"id": p.id, "name": p.name, "slip_names": p.slip_names, "promos": bool(p.promos), "promo_kinds": [k for k in PROMO_KINDS if k in p.promos],
+                           "feed_promos": p.adapter.FEED_PROMOS if "legs" in p.promos else None,
                            "promo_notes": {kind: p.promo_note(kind) for kind in p.promos if p.promo_note(kind)},
                            "ref_slips": listed(slips[p.id]), "app_url": p.adapter.APP_URL} for p in known.values()],
         }
@@ -667,8 +668,9 @@ def create_app(static_dir=None, data_dir=None, root=None, collect=None, now=None
         for pid in (pid for pid, promo in settings.promos.items() if promo.kinds):
             if pid not in args.platforms:
                 raise HTTPException(422, f"a promo was given for {pid}, which isn't in the run")
-            if not known[pid].promos:
-                raise HTTPException(422, f"promos aren't priced on {known[pid].name} yet")
+            promo = settings.promos[pid]
+            if refused := known[pid].refuses(promo.bonus, promo.boost, promo.promo_legs):
+                raise HTTPException(422, refused)
         events = start(run_work(args), "manual", watch=True)
         if "application/x-ndjson" not in request.headers.get("accept", ""):
             *_, end = events

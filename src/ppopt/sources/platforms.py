@@ -24,7 +24,7 @@ from . import prizepicks, sleeper, underdog
 ADAPTERS = {"prizepicks": prizepicks, "sleeper": sleeper, "underdog": underdog}
 PAYOUT_MODELS = {"fixed_table": load_fixed_table, "per_pick": load_per_pick, "base_table": load_base_table}
 _REQUIRED = ("name", "payout_model", "payouts")
-PROMO_KINDS = ("bonus", "boost", "legs")
+PROMO_KINDS = {"bonus": "a bonus entry", "boost": "a boost", "legs": "a promo leg"}  # and what each is called
 
 
 @dataclass(frozen=True)
@@ -67,6 +67,12 @@ class Platform:
         if self.problem and file is None:
             return False
         return size in self.payout_model_at(root, file).table.get(slip_type, {})
+
+    def refuses(self, bonus: bool, boost: float | None, promo_legs) -> str:
+        """Why it can't price the promo asked for, or ""."""
+        asked = {"bonus": bonus, "boost": boost is not None, "legs": bool(promo_legs)}
+        kind = next((k for k, wanted in asked.items() if wanted and k not in self.promos), None)
+        return f"{PROMO_KINDS[kind]} isn't priced on {self.name}" if kind else ""
 
     def promo_note(self, kind: str) -> str:
         return self.promos[kind].note if kind in self.promos else ""

@@ -99,6 +99,8 @@ export interface PlatformOption {
   slip_names: Record<string, string>
   /** Whether a run can price promos on it. */
   promos: boolean
+  /** The kinds it can price: bonus, boost, legs. */
+  promo_kinds: string[]
   /** By kind of promo (bonus, boost, legs): what to say beside it, where its rule isn't confirmed or it pays credit. */
   promo_notes: Partial<Record<'bonus' | 'boost' | 'legs', string>>
   /** An example of the promo lines its board carries: "tacos"; null where they aren't read. */

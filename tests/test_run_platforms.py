@@ -398,5 +398,42 @@ def test_a_platforms_promos_can_be_switched_off_in_platforms_json(tmp_path):
     platforms["sleeper"]["promos"] = False
     root = root_with_overrides(tmp_path, platforms=platforms)
     args = cli.parse_args(["--platform", "sleeper", "--bonus"])
-    with pytest.raises(cli.UserError, match="promos aren't priced on Sleeper"):
+    with pytest.raises(cli.UserError, match="a bonus entry isn't priced on Sleeper"):
         cli.load_boards(args, root, http=None)
+
+
+def only_legs(tmp_path, kinds):
+    platforms = json.loads((ROOT / "platforms.json").read_text())
+    platforms["sleeper"]["promos"] = {k: v for k, v in platforms["sleeper"]["promos"].items() if k in kinds}
+    return root_with_overrides(tmp_path, platforms=platforms)
+
+
+def test_a_kind_of_promo_a_platform_does_not_list_is_not_priced(tmp_path):
+    args = cli.parse_args(["--platform", "sleeper", "--boost", "1.25"])
+    with pytest.raises(cli.UserError, match="a boost isn't priced on Sleeper"):
+        cli.load_boards(args, only_legs(tmp_path, ["legs"]), http=None)
+
+
+def test_feed_promos_are_left_out_where_promo_legs_are_not_priced(tmp_path):
+    args = cli.parse_args(["--platform", "sleeper"])
+    report = cli.report_for(args, only_legs(tmp_path, ["boost"]), {"sleeper": cli.Board(with_free_pick())}, http=None,
+                            now=NOW, collect=lambda *a: (sleeper_markets(), []))
+    assert not [l for l in entry(report, "sleeper")["legs"] if l["promo_type"]]
+
+
+def test_a_promo_on_a_whole_number_is_skipped_as_it_could_push():
+    payload = with_free_pick()
+    for option in payload["promos"][0]["options"]:
+        option["outcome_value"] = 20
+    found = entry(sleeper_alone([], payload), "sleeper")
+    assert not [l for l in found["legs"] if l["promo_type"]]
+    assert any("Dee Troit" in w and "whole-number line" in w for w in found["warnings"])
+
+
+def test_a_capped_slip_under_a_boost_says_the_boost_comes_on_top():
+    payload = sleeper_payload()
+    for market in payload["lines"]:
+        for option in market["options"]:
+            option["payout_multiplier"] = "40"
+    found = entry(sleeper_alone(["--boost", "1.25"], payload), "sleeper")
+    assert "Max 2 pays at most 1000x the stake before the boost, which its EV counts" in found["warnings"]

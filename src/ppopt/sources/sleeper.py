@@ -172,9 +172,9 @@ def parse(
 
 def _promo_legs(payload: dict, cfg: Config, sports: list[str], now: datetime, hours: float) -> list[PromoLeg]:
     legs = []
-    for market in payload.get("promos", []):  # none in a board saved before they were read
+    for market in payload.get("promos") or []:  # none in a board saved before they were read
         sport = LEAGUES.get(market["sport"])
-        if sport not in sports or market.get("status") != "active":
+        if sport not in sports or market.get("status") != "active" or not (market.get("wager_type") and market.get("options")):
             continue
         game, start, teams = _game(payload, market, cfg, sport)
         player = payload["players"].get(market["sport"], {}).get(market["subject_id"])

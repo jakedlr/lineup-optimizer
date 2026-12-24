@@ -248,3 +248,14 @@ def test_a_big_board_under_a_boost_is_built_quickly():
     best_slips(legs, REAL_SLEEPER, 1, boost=1.25)
     best_slips(legs, UNDERDOG, 1, boost=1.25)
     assert time.perf_counter() - started < 8
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_the_best_slip_is_close_to_brute_force_when_the_payout_cap_bites(seed):
+    rng = random.Random(seed)
+    legs = [paying(f"g{g}", p, 0.95 / p * rng.uniform(0.9, 1.1), f"p{g}{i}")
+            for g in range(6) for i, p in enumerate((rng.uniform(0.05, 0.12), rng.uniform(0.15, 0.3), rng.uniform(0.4, 0.55)))]
+    games = [[l for l in legs if l.game_id == f"g{g}"] for g in range(6)]
+    best = max(REAL_SLEEPER.ev([(l.prob, l.multiplier) for l in chosen], "power", 1)[1]
+               for four in itertools.combinations(games, 4) for chosen in itertools.product(*four))
+    assert best_slip_under(legs, REAL_SLEEPER, "power", 4, 1).ev_pct == pytest.approx(best, abs=0.05)

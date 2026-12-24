@@ -342,3 +342,23 @@ describe('A promo per platform', () => {
     expect(sent(fetchMock).sleeper.promo_legs).toEqual([{ ...picked, side: 'over', multiplier: 1.78 }])
   })
 })
+
+describe('A platform whose board could not be fetched for promo legs', () => {
+  it('drops the error once a later fetch works', async () => {
+    let up = false
+    await ran(undefined, {
+      'POST /api/boards/sleeper/fetch': () =>
+        up
+          ? Response.json({ saved_at: new Date().toISOString(), projections: 4, source: 'fetched' })
+          : Response.json({ detail: 'feed down' }, { status: 502 }),
+      'GET /api/boards/sleeper/lines?sports=NFL%2CNBA%2CNHL%2CMLB&hours=24': () => Response.json([]),
+    })
+    const kind = within(within(detail('Sleeper')).getByRole('group', { name: 'Promo kind' }))
+    await userEvent.click(kind.getByRole('button', { name: 'Promo legs' }))
+    expect(await screen.findByText(/feed down/i)).toBeInTheDocument()
+    up = true
+    await userEvent.click(kind.getByRole('button', { name: 'None' }))
+    await userEvent.click(kind.getByRole('button', { name: 'Promo legs' }))
+    await waitFor(() => expect(screen.queryByText(/feed down/i)).not.toBeInTheDocument())
+  })
+})

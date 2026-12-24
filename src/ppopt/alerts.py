@@ -54,9 +54,12 @@ def bar(points: float) -> str:
 
 
 def best_per_game(legs: list[dict]) -> list[dict]:
-    """Each game's best-edge leg, best first (a slip holds one leg per game)."""
+    """Each game's best-edge leg, best first (a slip holds one leg per game), with one promo leg at most: the best."""
+    promo = max((leg for leg in legs if leg["promo_type"]), key=lambda leg: leg["edge"], default=None)
     best: dict[str, dict] = {}
     for leg in legs:
+        if leg["promo_type"] and leg is not promo:
+            continue
         if leg["game"] not in best or leg["edge"] > best[leg["game"]]["edge"]:
             best[leg["game"]] = leg
     return sorted(best.values(), key=lambda leg: leg["edge"], reverse=True)

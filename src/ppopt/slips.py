@@ -3,13 +3,15 @@
 Slip EV never falls when a leg's worth (win probability x pick multiplier; on a fixed table, just the probability)
 rises, so the best N-leg slip is the top N of the per-game best legs. That holds for Sleeper's Flex too: what it pays
 on average is a sum of products of its legs' worths. The one exception is a slip whose payout passes the platform's
-cap: its EV counts the cap, but a slip of shorter shots may beat it.
+cap, which a slip of shorter shots may beat.
 
 A Flex on a base table (Underdog) is different: a miss still pays, by the multipliers of the picks that hit, so how a
-leg's worth splits into probability and multiplier matters. The same goes for a boost or a bonus entry wherever picks
-pay their own multipliers: those count a slip's profit, so of two legs worth the same the longer shot is better. There
-slips are improved a leg at a time from several starts, which finds the best there is on every board tried against brute
-force. Promo legs are handled by also trying each promo leg alongside the best non-promo legs from other games.
+leg's worth splits into probability and multiplier matters. It matters too wherever picks pay their own multipliers under
+a boost or a bonus entry, which count a slip's profit (of two legs worth the same, the longer shot is better), or past a
+payout cap (the likelier leg is). There slips are improved a leg at a time from several starts. That finds the best
+there is, or very nearly, on every board tried against brute force; past the cap it can fall a little short.
+
+Promo legs are handled by also trying each promo leg alongside the best non-promo legs from other games.
 """
 
 import math
@@ -17,7 +19,8 @@ import math
 from .models import Leg, Slip
 from .payouts import BaseTable, FixedTable, PerPick
 
-MISS_WEIGHTS = (0.0, 0.1, 0.2, 0.3, 0.45, 0.6)  # where a base table's Flex search starts: how much a miss counts
+MISS_WEIGHTS = (0.0, 0.1, 0.2, 0.3, 0.45, 0.6)  # where the search starts: how much a miss counts
+CAPPED_WEIGHTS = (-0.1, -0.2, -0.35, -0.5, -0.8, -1.2)  # and where a payout cap bites, which favours likelier legs
 
 
 def _best_per_game(legs: list[Leg], exclude_game: str | None = None) -> list[Leg]:
@@ -41,7 +44,7 @@ def _worth_considering(legs: list[Leg]) -> dict[str, list[Leg]]:
 
 
 def _search(legs: list[Leg], model: PerPick | BaseTable, slip_type: str, size: int, bonus: bool, boost: float | None,
-            promo: Leg | None = None) -> list[Leg]:
+            promo: Leg | None = None, capped: bool = False) -> list[Leg]:
     """The best slip of this size that swapping legs finds, one leg per game, around `promo` when given. Each start is
     the top of the per-game best legs under one weight for a miss (what it's worth that a leg is likelier to miss at
     the same worth); each leg in turn is then swapped for the best there is until none improves the slip."""
@@ -53,7 +56,7 @@ def _search(legs: list[Leg], model: PerPick | BaseTable, slip_type: str, size: i
     fixed = [(promo.prob, promo.multiplier)] if promo else []
 
     best, best_back = [], -math.inf
-    for weight in MISS_WEIGHTS:
+    for weight in (*MISS_WEIGHTS, *(CAPPED_WEIGHTS if capped else ())):
         def score(leg: Leg) -> float:
             return leg.worth / model.EVEN + weight * (1 - leg.prob)
 
@@ -90,11 +93,14 @@ def best_slip(
     for promo in (l for l in legs if l.promo):
         candidates.append([promo] + _best_per_game(regular, exclude_game=promo.game_id)[: size - 1])
 
-    # Ranking by worth isn't enough where a miss still pays by the hits, nor under a promo, which counts profit only.
-    if (isinstance(model, BaseTable) and slip_type == "flex") or (
-            not isinstance(model, FixedTable) and (bonus or boost is not None)):
+    # Ranking by worth isn't enough where a miss still pays by the hits, nor under a promo, which counts profit only, nor
+    # when the payout cap bites, which makes a long shot worth less.
+    capped = any(len(c) == size and model.cap(slip_type, [l.multiplier for l in c], any(l.promo for l in c)) is not None
+                 for c in candidates)
+    if not isinstance(model, FixedTable) and (
+            capped or bonus or boost is not None or (isinstance(model, BaseTable) and slip_type == "flex")):
         for promo in (None, *(l for l in legs if l.promo)):
-            candidates.append(_search(regular, model, slip_type, size, bonus, boost, promo))
+            candidates.append(_search(regular, model, slip_type, size, bonus, boost, promo, capped))
 
     best = None
     for chosen in candidates:

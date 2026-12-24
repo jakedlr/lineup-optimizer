@@ -299,7 +299,9 @@ function App() {
       setFetching(platform)
       try {
         const fresh = await fetchBoard(platform)
-        if (live) setBoards((all) => ({ ...all, [platform]: fresh }))
+        if (!live) return
+        setBoards((all) => ({ ...all, [platform]: fresh }))
+        setFetchErrors(({ [platform]: _, ...others }) => others)
       } catch (e) {
         if (live) setFetchErrors((all) => ({ ...all, [platform]: message(e) }))
       }

@@ -5,8 +5,10 @@ What a slip pays depends on its platform's payout model: `FixedTable`, `PerPick`
   ev(picks, slip_type, stake, bonus, boost,   (EV in dollars, EV as a fraction of stake); picks are (win probability,
      promo_pick)                              pick multiplier) pairs, `promo_pick` whether one of them is a promo leg
   break_even(slip_type, size, boost)          what each pick must be worth (probability x multiplier) for zero EV
-  leg_break_even(slip_type, size, m, boost)   the win probability at which a pick with multiplier m breaks even
-  leg_value(slip_type, size, p, m, boost)     what legs are ranked by: more is better for such a slip
+  leg_break_even(slip_type, size, m, boost,   the win probability at which a pick with multiplier m breaks even
+                 promo_pick)
+  leg_value(slip_type, size, p, m, boost,     what legs are ranked by: more is better for such a slip
+            promo_pick)
   cap(slip_type, multipliers, promo_pick)     the cap on what such a slip pays, when it could pay more
   EVEN                                        the multiplier of a usual pick
   payout_factor                               the share of the payout shown that EV counts on, where nothing is
@@ -72,7 +74,7 @@ def slip_ev(
     boost: lineup boost applied to tiers above 1x.
     """
     if bonus and boost is not None:
-        raise ValueError("promotions are mutually exclusive: bonus and boost cannot combine")
+        raise ValueError("promos are mutually exclusive: bonus and boost cannot combine")
     if boost is not None:
         tiers = boost_tiers(tiers, boost)
     if bonus:
@@ -100,10 +102,12 @@ class _ByWorth:
     payout_factor = None
     EVEN = 1.0
 
-    def leg_break_even(self, slip_type: str, size: int, m: float, boost: float | None = None) -> float:
+    def leg_break_even(self, slip_type: str, size: int, m: float, boost: float | None = None,
+                       promo_pick: bool = False) -> float:
         return self.break_even(slip_type, size, boost) / m
 
-    def leg_value(self, slip_type: str, size: int, p: float, m: float, boost: float | None = None) -> float:
+    def leg_value(self, slip_type: str, size: int, p: float, m: float, boost: float | None = None,
+                  promo_pick: bool = False) -> float:
         return p * m
 
 
@@ -111,7 +115,7 @@ def promo_worth(bonus: bool, boost: float | None):
     """What a payout (a multiple of the stake) is worth under a promo. A boost raises the profit, not the stake; a
     bonus entry pays the profit alone."""
     if bonus and boost is not None:
-        raise ValueError("promotions are mutually exclusive: bonus and boost cannot combine")
+        raise ValueError("promos are mutually exclusive: bonus and boost cannot combine")
     if bonus:
         return lambda paid: max(paid - 1, 0.0)
     if boost is not None:
@@ -153,16 +157,18 @@ class _Beside:
             lo, hi = (mid, hi) if low else (lo, mid)
         return (lo + hi) / 2 * self.EVEN
 
-    def _beside_even_legs(self, slip_type: str, size: int, boost: float | None):
-        """`back` beside usual legs that just break even. Kept: every leg on a board asks for the same one."""
-        if (slip_type, size, boost) not in self._even:
+    def _beside_even_legs(self, slip_type: str, size: int, boost: float | None, promo_pick: bool):
+        """`back` beside usual legs that just break even. Kept: every leg on a board asks for the same one or two."""
+        key = (slip_type, size, boost, promo_pick)
+        if key not in self._even:
             even = (self.break_even(slip_type, size, boost) / self.EVEN, self.EVEN)
-            self._even[slip_type, size, boost] = self.beside(slip_type, [even] * (size - 1), boost=boost)
-        return self._even[slip_type, size, boost]
+            self._even[key] = self.beside(slip_type, [even] * (size - 1), boost=boost, promo_pick=promo_pick)
+        return self._even[key]
 
-    def _leg_break_even(self, slip_type: str, size: int, m: float, boost: float | None) -> float:
-        """Beside legs that just break even. More than 1 when even a certain hit pays too little."""
-        back = self._beside_even_legs(slip_type, size, boost)
+    def _leg_break_even(self, slip_type: str, size: int, m: float, boost: float | None, promo_pick: bool) -> float:
+        """Beside legs that just break even. More than 1 when even a certain hit pays too little. A promo pick bears
+        what its slip loses by it."""
+        back = self._beside_even_legs(slip_type, size, boost, promo_pick)
         hit, miss = back(1, m), back(0, m)
         return (1 - miss) / (hit - miss) if hit > 1 else 1 / hit + 1e-9
 
@@ -261,13 +267,15 @@ class PerPick(_Beside, _ByWorth):
             lo, hi = (mid, hi) if self._uncapped(slip_type, size, [mid] * size) < 1 else (lo, mid)
         return (lo + hi) / 2
 
-    def leg_break_even(self, slip_type: str, size: int, m: float, boost: float | None = None) -> float:
-        if boost is None:
+    def leg_break_even(self, slip_type: str, size: int, m: float, boost: float | None = None,
+                       promo_pick: bool = False) -> float:
+        if boost is None and not promo_pick:
             return super().leg_break_even(slip_type, size, m)
-        return self._leg_break_even(slip_type, size, m, boost)
+        return self._leg_break_even(slip_type, size, m, boost, promo_pick)
 
-    def leg_value(self, slip_type: str, size: int, p: float, m: float, boost: float | None = None) -> float:
-        return p * m if boost is None else self._beside_even_legs(slip_type, size, boost)(p, m)
+    def leg_value(self, slip_type: str, size: int, p: float, m: float, boost: float | None = None,
+                  promo_pick: bool = False) -> float:
+        return self._beside_even_legs(slip_type, size, boost, promo_pick)(p, m)
 
 
 def hit_worths(picks) -> list[float]:
@@ -318,11 +326,13 @@ class BaseTable(_Beside):
         tiers = {k: pays * self.payout_factor for k, pays in self.table[slip_type][size].items()}
         return break_even(tiers, size, boost)
 
-    def leg_break_even(self, slip_type: str, size: int, m: float, boost: float | None = None) -> float:
-        return self._leg_break_even(slip_type, size, m, boost)
+    def leg_break_even(self, slip_type: str, size: int, m: float, boost: float | None = None,
+                       promo_pick: bool = False) -> float:
+        return self._leg_break_even(slip_type, size, m, boost, promo_pick)
 
-    def leg_value(self, slip_type: str, size: int, p: float, m: float, boost: float | None = None) -> float:
-        return self._beside_even_legs(slip_type, size, boost)(p, m)
+    def leg_value(self, slip_type: str, size: int, p: float, m: float, boost: float | None = None,
+                  promo_pick: bool = False) -> float:
+        return self._beside_even_legs(slip_type, size, boost, promo_pick)(p, m)
 
 
 def load_base_table(path: str | Path) -> BaseTable:

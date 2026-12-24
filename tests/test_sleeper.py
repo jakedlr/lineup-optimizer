@@ -283,3 +283,12 @@ def test_a_board_saved_before_promos_were_read_still_works(tmp_path, cfg):
     payload = board(tmp_path)
     payload.pop("promos"), payload.pop("missing", None)
     assert parsed(payload, cfg)
+
+
+def test_a_malformed_promo_costs_only_itself(tmp_path, cfg):
+    payload, _ = _with_promos(tmp_path, cfg, (200, [_promo()]))
+    good = payload["promos"][0]
+    payload["promos"] = [good, {**good, "wager_type": None}, {**good, "options": None}]
+    lines, promos = sleeper.parse(payload, cfg, ["NBA"], NOW, 24)
+    assert lines and len(promos) == 1
+    assert sleeper.parse({**payload, "promos": None}, cfg, ["NBA"], NOW, 24)[1] == []

@@ -753,13 +753,18 @@ of what its app shows.
 - [x] A promo leg entered by hand carries its multiplier, on the page and with `@1.78` on the CLI
 - [x] A rule that isn't confirmed says so, with what was assumed, on the page and in the CLI; Sleeper's credit is named
 - [x] The promo sits in each platform's detail and the overview marks rows that have one
-- [ ] Review done, fixes in a second commit
+- [x] Review done, fixes in a second commit
 
 **Notes**
 - Sleeper's rules come from its terms, which say "profit" but give no formula. Underdog's aren't known: its help pages refuse
   automated reads. A screenshot of a slip with a boost or a bonus entry on either would settle it.
 - Ranking legs by `p × m` isn't enough under a boost or bonus, as those count profit: the leg-swapping search from Sprint 15
   now does these too.
+- The review found every slip's EV right, but a Sleeper promo leg's edge ignored the size bonus its slip loses: a boosted
+  pick shown at +3.0% made a losing slip, ranked first and could set off an alert. Its break-even now bears that. Also fixed:
+  several promo legs counting together towards an alert, though a slip holds one; kinds of promo a config leaves out; feed
+  promos on whole numbers; one malformed promo failing the platform; and best slips past the payout cap, now searched for, though
+  not always to the very best (within 5% of the stake on made-up boards of long shots; no real slip comes near the cap).
 - An offer's own limits aren't checked. The user's Sleeper boost asked for three picks, one sport, 4.0x at least and $30 at
   most: the slip list by size, the leagues and the stake cover all but the least payout.
 - Underdog's promo lines stay unpriced: none of 6,161 lines on 2026-12-23 was one.
