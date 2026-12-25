@@ -781,7 +781,7 @@ of what its app shows.
 - [x] A tier counts qualifying legs one platform at a time, and the title names the platforms with something new
 - [x] What was last alerted is remembered per platform, and a memory from before then never makes a repeat
 - [x] README and GLOSSARY updated
-- [ ] A day of auto runs has passed with no platform rate-limiting the app
+- [x] A day of auto runs has passed with no platform rate-limiting the app
 - [x] Review done, fixes in a second commit
 
 **Notes**
@@ -795,6 +795,9 @@ of what its app shows.
   considered, even in a game a usual leg already covers. Left as it is: it can only make an alert quieter.
 - The legs listed can be on a platform other than the title's, where they're better still. That follows from listing each once,
   on its best (decision 10 in `docs/EXPANSION.md`).
+- The day of auto runs: 2026-12-23 21:00 to 12-24 20:45 (Pacific), 96 runs, none skipped or failed. All three platforms answered
+  every time, and neither they nor the sportsbooks pushed back once (a retry that works is now logged too). Runs took 23 s
+  (median), 29 s at most. All 96 alerts were sent: 84 silent, 6 medium, 6 high.
 
 ## Sprint 18: polish and hardening
 
